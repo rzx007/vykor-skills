@@ -11,6 +11,8 @@ Nomi 开发窗口加载 Web 地址。应用原有的路由、组件、样式和�
 
 只验证页面和路由时，在 Nomi 开发窗口选择应用清单、填写页面地址即可。需要 AppHost 时，按[版本选择和安装命令](../assets/starter/README.md#版本)添加 `@bobannomi/app-host`，从用户操作发起连接，在 Nomi 开发窗口验收握手和授权。现有普通浏览器流程照常使用。需要 Agent 时，再添加 `@bobannomi/client`，并参考[会话示例](../assets/starter/nomi-app.js)接入。
 
+自定义标题栏继续用 `host.window`。支持本机窗口通道的 Nomi 桌面可在 Agent 断线时处理最小化、最大化与关闭。开发窗口关闭时仍会询问用户，页面可用时先等待保存。
+
 ## 读用户选中的本机目录
 
 在清单声明 `workspace.select`，由用户在打开开发窗口或安装应用时批准。点击「选择目录」时用下列流程，把文件列表和文本结果显示在页面中。
@@ -33,6 +35,8 @@ if (directory) {
 ## 工作台的会话准备和临时会话
 
 `connectAppHost()` 返回 `AppHost`。先用 `host.hasFeature()` 检查窗口提供的功能。普通应用用经 `agent` 授权的 `host.getAuthorizedAgentConnection()` 取得受限连接，交给 Client 管理会话和运行。共享连接由 AppHost 释放。组件卸载时，用自己的 `AbortSignal` 取消请求或订阅。Starter 的项目选择和项目外会话在开发窗口验证。独立工作树、临时侧边聊天、Git 回执和目标窗口按下面的步骤在 Nomi 自带的工作台验证。
+
+AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"` 时，在 Nomi 重新加载页面后重新握手，按原会话 ID 恢复。当前会话连接仍然有效时，可在订阅重连期间用 `session.interrupt({ expectedRunId })` 停止指定的 Run。回包不明时用 `session.getState()` 查该 Run。
 
 - **选择项目或项目外会话**。Starter 在开发窗口用 `host.workspace.list()` 列出应用已授权的目录，用 `host.workspace.pick()` 添加本机项目。用 `client.sessions.create()` 创建会话，选项目时传 `workspaceId`，选项目外时传 `outsideProject: true`。目录选择和项目执行分别需要 `workspace.select` 和 `workspace.execute`。确认创建成功后再发送输入。
 - **独立工作树会话**。在 `session-controls-v1` 可用且已授予 `workspace.execute` 时，保存已登记的 `workspaceId`、`dataScopeId`、`sessionId`、`requestId` 和配置，再用 `host.sessions.preparation.create(original)` 提交，`original.taskLocation` 填 `"worktree"`。项目外的会话只支持 `outsideProject: true` 与 `taskLocation: "current"`。daemon 准备目录并保存会话绑定。收到 `retry: "query"` 和原 `requestId` 时，用 `host.sessions.preparation.getResult(original)` 查原回执。工作台可在测试 Git 项目中新建会话，选择「任务工作位置 → 独立工作目录」后发送消息，核对执行目录并清理测试会话。

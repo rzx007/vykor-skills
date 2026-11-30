@@ -4,7 +4,7 @@
 
 ## 版本
 
-本例使用 Node.js 24。在复制后的 Starter 目录运行 `npm install`，按 `package.json` 安装 npm 发布的 AppHost 和 Client `0.5.0`。Nomi 桌面要支持 `getAuthorizedAgentConnection()`，后台还要支持应用模型连接和会话目录创建。
+本例使用 Node.js 24。在复制后的 Starter 目录运行 `npm install`，按 `package.json` 安装 npm 发布的 AppHost 和 Client `0.6.1`。Nomi 桌面要支持 `getAuthorizedAgentConnection()`，后台还要支持应用模型连接和会话目录创建。
 
 ```sh
 npm install

@@ -21,12 +21,14 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 
 推荐插件时，转入 `create-plugin` 技能的制作流程。如果该技能尚未安装，指出需要载入它，并先列清楚会话入口、工具动作和是否需要交互面板。
 
+迁移早期应用时，移除旧插件界面的历史解析与回执调用。已有会话的消息和工具结果通过 Client 会话对象读取。需要会话内交互页面时，按 `create-plugin` 的 MCP Apps 流程接入宿主。
+
 ## 接入项目
 
 先确定用户希望开发的 Web 应用目录。接入已有项目时，用用户指定的应用目录，或在当前工作区定位用户指向的 Web 应用入口。新建项目时，使用用户给出的空目录，或在当前任务工作区选一个未占用的子目录并告诉用户路径。本技能的链接和示例从技能目录读取，清单、应用代码和项目命令都以选定的 Web 应用目录为准。
 
 1. **现有项目**先看入口、包管理器、开发命令和构建路径。沿用现有框架、路由、组件和后端，把 Nomi 接入放进浏览器端入口或一个独立调试页。**空项目**以用户指定的框架起步，Vue 或 React 可以用[新建工程命令](references/web-ui.md#新建-vue-或-react-工程)。简单验证可直接复制无框架的[最小项目](assets/starter/README.md)。已有项目和部署站点的接法见[页面接入](references/web-ui.md)。
-2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.5.0`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
+2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.6.1`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
 3. 启动项目的开发服务，记录终端实际输出且运行 Nomi 桌面的电脑能访问的 HTTP/HTTPS 地址。已有远程站点可以沿用部署方式。热更新由项目开发服务器提供。
 
 应用需要用户选择本机目录并读取文本时，在清单声明 `workspace.select`，按[本机目录接入](references/web-ui.md#读用户选中的本机目录)从点击事件调用 `host.workspace.pick()`。
@@ -40,6 +42,8 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 本次任务涉及 AppHost 时（例如自定义标题栏、窗口拖动或最小化、目录选择、会话连接、应用存储），用终端发 HTTP 请求检查开发服务是否就绪。服务就绪后，第一次打开应用页面就用 `AppDevelopmentOpen` 或下面的手动开窗步骤。窗口已开时聚焦或刷新现有开发窗口。确认握手和授权后，再验证本次使用的能力。
 
 服务就绪后，以当前会话能否调用 Nomi 工作台内置的 `AppDevelopmentOpen` 选择开窗方式。工具按需显示时，先用当前会话的工具查找功能按名称查找。
+
+用户自己预览现有 Vite 应用时，可使用支持此功能的 Nomi 会话顶栏「启动预览」和「停止预览」。首次确认时核对命令、地址和数据目录。快捷停止会等待页面保存，并停止 Nomi 为这次预览启动的 Web 服务。
 
 **Nomi 内置工具可用，且已确认本机清单路径。** 调用 `AppDevelopmentOpen`，传 `manifestPath`（Nomi 所在电脑上的 `app.manifest.json` 绝对路径）和 `url`（实际开发地址）。需要为开发副本指定后台数据目录时，额外传 `dataRoot`，填写 Nomi 所在电脑上的绝对目录。需要确认时，请用户在当前对话的卡片核对实际数据目录并确认。`opened` 或 `focused` 表示已开窗。收到 `denied` 就结束开窗步骤。收到 `changed` 就先核对当前项目、地址和数据目录，再发起请求。
 
@@ -95,6 +99,8 @@ Main 启动开发后台。手动开窗或省略 `dataRoot` 时，默认用当前
 后台任务从 `session.jobs` 查询。需要附件时，先检查宿主是否提供草稿附件连接。 [会话里的后台任务和附件](references/web-ui.md#会话里的权限后台任务和附件)
 
 ## 验收和排查
+
+- 调用失败时记录方法名。`AppHostError` 读 `code` 和 `details.reason`，结果待确认时保留原 `requestId` 查回执。`BobanNomiApiError` 读 `code`、`message` 和可用的 `traceId`。创建会话返回 `result_unknown` 时按原请求查回执，审批返回 `permission_already_resolved` 时读取原决定。Agent 运行失败时记录 Run ID。
 
 - 任务只验收页面展示、路由或热更新时，可以用内置浏览器或普通浏览器走原有 Web 流程。
 - 本机目录验收从已批准 `workspace.select` 的应用窗口开始。确认取消选择、列出目录、读取文本，以及刷新后用保存的目录 ID 重新打开。再停止 Agent 后台，检查当前应用仍能列目录和读文本。

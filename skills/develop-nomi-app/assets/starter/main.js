@@ -1,4 +1,6 @@
 import { connectNomi, restoreLastMessage, sendMessage } from "./nomi-app.js"
+import { AppHostError } from "@bobannomi/app-host"
+import { BobanNomiApiError } from "@bobannomi/client"
 
 const status = document.querySelector("#status")
 const identity = document.querySelector("#identity")
@@ -21,9 +23,21 @@ window.addEventListener("pagehide", stop, { signal: page.signal })
 import.meta.hot?.dispose(stop)
 const requestSignal = () => AbortSignal.any([page.signal, AbortSignal.timeout(120_000)])
 
+function describeFailure(error) {
+  if (error instanceof AppHostError) {
+    const { reason, method, eventType, stage } = error.details ?? {}
+    return [error.message !== error.code && error.message, error.code, reason, method ?? eventType, stage, error.requestId && `请求 ${error.requestId}`].filter(Boolean).join(" · ")
+  }
+  if (error instanceof BobanNomiApiError) {
+    const known = ["result_unknown", "model_provider_not_configured", "model_not_configured"].includes(error.code)
+    return [known && error.message !== error.code && error.message, error.code, `HTTP ${error.status}`, error.traceId && `追踪 ${error.traceId}`].filter(Boolean).join(" · ")
+  }
+  return error instanceof Error ? error.message : "未收到错误详情。"
+}
+
 async function readTestModel(path, signal) {
   const response = await fetch(path, { signal, headers: { "X-Nomi-Starter": "1" }, cache: "no-store" })
-  if (!response.ok) throw new Error("无法读取示例的本机模型配置。")
+  if (!response.ok) throw new Error(`无法读取示例的本机模型配置（HTTP ${response.status}）。`)
   return response.json()
 }
 
@@ -78,7 +92,7 @@ async function start() {
     const previous = await restoreLastMessage(nomi, requestSignal())
     if (previous) show(previous)
   } catch (error) {
-    reply.textContent = `读取原会话失败。${error.message}`
+    reply.textContent = `读取原会话失败。${describeFailure(error)}`
   }
   let cursor
   do {
@@ -95,7 +109,7 @@ async function start() {
       addWorkspace(workspace)
       workspaceSelect.value = workspace.id
     } catch (error) {
-      reply.textContent = `无法选择项目。${error.message}`
+      reply.textContent = `无法选择项目。${describeFailure(error)}`
     } finally {
       addProject.disabled = false
     }
@@ -136,7 +150,12 @@ async function start() {
       if (result.status !== "creation_unknown") messageInput.value = ""
       if (result.status === "submitted") return
     } catch (error) {
-      reply.textContent = `本次测试未完成。${error.message}\n如果刚提交过，按 F5 查询原结果。`
+      if (error instanceof BobanNomiApiError && error.body?.admission === "rejected") {
+        reply.textContent = `Nomi 未接收这条消息。${describeFailure(error)}`
+        button.disabled = false
+      } else {
+        reply.textContent = `本次测试未完成。${describeFailure(error)}\n如果刚提交过，按 F5 查询原结果。`
+      }
       return
     } finally {
       messageInput.disabled = false
@@ -149,5 +168,5 @@ async function start() {
 start().catch(error => {
   status.textContent = error.details?.reason === "host_port_timeout"
     ? "未收到 Nomi 宿主连接，请从 Nomi 开发窗口打开此地址。"
-    : `开发联调未就绪。${error.message}`
+    : `开发联调未就绪。${describeFailure(error)}`
 })
