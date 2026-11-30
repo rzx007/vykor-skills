@@ -1,4 +1,8 @@
 # create-plugin
+需要在真实会话里读记录、定位消息或预览追加草稿时，宿主仓库的[会话记录助手](https://github.com/rzx007/Vykor/blob/04b8fbab84de3b13cf9785d3a1860d96530b9097/examples/plugins/session-records/README.md)提供可打包的声明和 SDK 调用示例。
+
+为主窗口编写起始页造型、浮窗、主题或品牌时，直接复制[狐狸桌面模板](templates/desktop-visuals/README.md)。每个位置对应一组可独立选择的候选项，HTML 页面和图片都随包交付。
+
 
 可独立分发的 Native Plugin 开发 Skill。分发整个目录，保留 `SKILL.md`、`references/`、`scripts/`、`templates/` 和 `assets/`；按个人或项目 Skill 的原安装方式使用，不要求接收者拥有 Vykor 源码。
 
