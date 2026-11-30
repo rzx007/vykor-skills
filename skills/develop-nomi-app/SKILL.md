@@ -1,6 +1,6 @@
 ---
 name: develop-nomi-app
-description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单把 Vue、React、无框架或已部署的网页接入桌面宿主。适用于独立窗口、开发联调、应用自己的 Agent 会话，以及接入数字员工登录、模型、积分和充值。会话里的工具或侧栏交互优先用 create-plugin。
+description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单把 Vue、React、无框架或已部署的网页接入桌面宿主。适用于独立窗口、开发联调、应用自己的 Agent 会话、应用安装技能包，以及接入数字员工登录、模型、积分和充值。会话里的工具或侧栏交互优先用 create-plugin。
 ---
 
 # 开发 Nomi 应用
@@ -28,7 +28,7 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 先确定用户希望开发的 Web 应用目录。接入已有项目时，用用户指定的应用目录，或在当前工作区定位用户指向的 Web 应用入口。新建项目时，使用用户给出的空目录，或在当前任务工作区选一个未占用的子目录并告诉用户路径。本技能的链接和示例从技能目录读取，清单、应用代码和项目命令都以选定的 Web 应用目录为准。
 
 1. **现有项目**先看入口、包管理器、开发命令和构建路径。沿用现有框架、路由、组件和后端，把 Nomi 接入放进浏览器端入口或一个独立调试页。**空项目**以用户指定的框架起步，Vue 或 React 可以用[新建工程命令](references/web-ui.md#新建-vue-或-react-工程)。简单验证可直接复制无框架的[最小项目](assets/starter/README.md)。已有项目和部署站点的接法见[页面接入](references/web-ui.md)。
-2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.6.0`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
+2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话或由应用安装技能包时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.7.0`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
 3. 启动开发服务前，按下文先检查这个项目已有的窗口和服务。需要启动时，记录终端实际输出且运行 Nomi 桌面的电脑能访问的 HTTP/HTTPS 地址。已有远程站点可以沿用部署方式。热更新由项目开发服务器提供。
 
 应用需要用户选择本机目录并读取文本时，在清单声明 `workspace.select`，按[本机目录接入](references/web-ui.md#读用户选中的本机目录)从点击事件调用 `host.workspace.pick()`。
@@ -36,6 +36,10 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 需要应用自己的本机业务进程时，按[托管服务接入和验收](references/web-ui.md#托管本机服务)准备应用 ZIP。服务提供本机 HTTP，页面用 `host.service` 验证业务连接。要公开 MCP 工具，在 `service.mcpPath` 声明路径，等服务就绪后从普通 MCP 列表验证。
 
 要随应用包提供 Skill 或已经可连接的普通 MCP，按[清单声明和验证流程](references/web-ui.md#随应用提供-skill-和普通-mcp)配置 `agent.skills` 或 `agent.mcp`，安装后批准 `agent`。
+
+用户选中 Nomi 官方发布的技能时，从 Nomi 技能管理的「官方技能市场」安装。用户已有自己的技能文件时，可以把技能目录手动放进个人或项目技能目录。只有需求涉及应用页面发起安装时，才在应用里接入技能包安装。 [选择技能接入方式](references/web-ui.md#选择技能接入方式)
+
+应用页面安装技能包时，在清单声明 `agent` 和 `skills.install`，获准后把取得的 ZIP 交给 `client.skills.install()`。应用决定从哪里取得包，以及自己的页面展示哪些条目。Nomi 按调用指定的个人或项目范围确定安装目录。 [安装步骤](references/web-ui.md#安装技能包) · [Starter 接入](assets/starter/README.md#添加技能包安装)
 
 ## 打开开发窗口
 

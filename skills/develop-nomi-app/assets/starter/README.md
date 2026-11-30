@@ -4,7 +4,7 @@
 
 ## 版本
 
-本例使用 Node.js 24。在复制后的 Starter 目录运行 `npm install`，按 `package.json` 安装 npm 发布的 AppHost 和 Client `0.6.0`。Nomi 桌面要支持 `getAuthorizedAgentConnection()`，后台还要支持应用模型连接和会话目录创建。
+本例使用 Node.js 24。在复制后的 Starter 目录运行 `npm install`，按 `package.json` 安装 npm 发布的 AppHost 和 Client `0.7.0`。Nomi 桌面要支持 `getAuthorizedAgentConnection()`，后台还要支持应用模型连接和会话目录创建。
 
 ```sh
 npm install
@@ -43,6 +43,19 @@ npm install --save-exact "/path/to/bobannomi-app-host.tgz" "/path/to/bobannomi-c
 如果应用需要在已有会话中切换模型，按[会话配置与原请求恢复](../../references/web-ui.md#配置已创建的会话)使用会话对象的 `configuration` 方法。
 
 Starter 的文本测试关闭了工具。在应用启用需要用户决定的工具后，用 `connectNomi()` 返回的 Client 观察当前会话的待处理请求，按原请求 ID 提交用户的工具审批或 `AskUser` 答案，再核对对应运行的后续状态。后台任务和草稿附件也有各自的 SDK 入口。 [页面连接参考](../../references/web-ui.md#会话里的权限后台任务和附件)
+
+## 添加技能包安装
+
+本示例用于 App 页面发起技能包安装。用户要安装 Nomi 官方发布的技能时，从「官方技能市场」选择条目。用户已有自己的技能目录时，可以直接放进 Nomi 的个人或项目技能目录。 [选择技能接入方式](../../references/web-ui.md#选择技能接入方式)
+
+要扩展 Starter，在 `app.manifest.json` 的 `capabilities.required` 中增加 `skills.install`，并批准 `agent` 和 `skills.install`。确认 Client 提供 `client.skills.install()`。验证源码时，按上面的[版本步骤](#版本)安装同一提交打包的 SDK，并用同版本桌面和 daemon 重新打开开发窗口。准备一个根目录有 `SKILL.md` 的 ZIP。已有的 `connectNomi()` 返回页面的 Client。将 App 已取得的 ZIP（比如文件选择器返回的 `File`）交给它。
+
+```js
+const skill = await nomi.client.skills.install({ archive: file, scope: "personal" })
+console.log(skill.id, skill.name)
+```
+
+用 `nomi.client.skills.list()` 核对已安装的技能。安装项目技能和使用范围见[技能包安装参考](../../references/web-ui.md#安装技能包)。
 
 ## 添加本机目录读取
 

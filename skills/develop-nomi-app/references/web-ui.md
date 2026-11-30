@@ -62,9 +62,28 @@ AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"
 4. 要发布托管服务的 MCP 工具，在 `service.mcpPath` 填服务内的绝对路径，例如 `"/mcp"`，并提供标准 Streamable HTTP。批准 `app.service` 后，Main 在服务通过健康检查时登记。临时失败由 Main 自动补发。
 5. 核对停止服务后当前 daemon 的 MCP 条目仍可见，再打开应用确认同名条目可调用。单独重启 daemon 后，检查仍就绪的服务会重新登记。
 
+## 选择技能接入方式
+
+| 场景 | 从哪里操作 |
+| --- | --- |
+| 用户从 Nomi 官方目录选技能 | 打开 Nomi 技能管理的「官方技能市场」，选择条目和个人或项目范围后安装。SDK 中的 `client.skills.marketplace.*` 供宿主管理连接使用 |
+| 用户手头已有自己的技能文件 | 如果拿到的是 ZIP，先解包。保留引用文件的原有相对路径。个人技能入口放在 `<dataRoot>/skills/<技能名>/SKILL.md`，项目技能入口放在 `<项目目录>/.bobannomi/skills/<技能名>/SKILL.md`。`dataRoot` 是当前 Nomi 后台的数据目录，桌面默认使用 `~/.bobannomi` |
+| App 页面提供 ZIP 安装 | App 取得 ZIP 后调用 [`client.skills.install()`](#安装技能包)。来源可以是 App 自己的技能市场、文件选择器或已有资源。App 自己决定页面展示哪些条目，以及用户能选择哪些条目 |
+| 开发者要随 App 提供固定技能 | 用 [`agent.skills`](#随应用提供-skill-和普通-mcp) 声明 App 安装包内的技能目录。启用 App 并批准 `agent` 后，Nomi 加载这些预置技能 |
+
+官方市场安装、手动添加和 `client.skills.install()` 写入的技能，最终按 Nomi 的个人或项目范围使用。刷新 Nomi 技能管理的「已安装」可核对这些技能，项目技能在项目登记后显示。`client.skills.list()` 查询的是 Nomi 的已安装技能目录。App 自己的市场列表由 App 页面或业务后台提供。
+
+## 安装技能包
+
+1. 在清单声明 `agent` 和 `skills.install`，由用户批准后打开应用。联调时使用同版本的 Nomi 桌面和 daemon，以及支持 `client.skills.install()` 的 Client。验证源码版本时，从同一提交构建。
+2. 沿用页面的 `host.getAuthorizedAgentConnection()` 和 `BobanNomiClient`。把一个技能打成 ZIP，根目录的入口文件准确写成 `SKILL.md`，附带文件一起打包。交给 `client.skills.install({ archive, scope: "personal" })`。需要安装到项目时，先批准 `workspace.select` 和 `workspace.execute`，用 `host.workspace.pick()` 选目录并在该项目创建会话。沿用同一个页面连接调用 `install({ archive, scope: "project", projectId })`。`projectId` 取自创建会话的返回值。
+3. 从返回的 `SkillInfo` 取得技能 ID，用 `client.skills.list()` 核对该技能已出现。同名且内容不同会返回冲突，保留已有文件。开发窗口的个人安装写入该项目自己的 daemon 数据目录。
+
 ## 随应用提供 Skill 和普通 MCP
 
-用 `agent.skills` 声明 Skill 目录并放入 `SKILL.md`。用 `"agent": { "mcp": "mcp.json" }` 声明包内普通 MCP 配置，文件形如 `{ "servers": { "search": { "type": "http", "url": "https://mcp.example.com/mcp" } } }`。服务器需要显式填写 `http`、`sse` 或 `stdio`。安装启用并批准 `agent` 后，Main 将这些配置登记到普通 MCP 列表，Agent 按同样的流程发现和调用手动添加与应用登记的工具。停用应用或撤回 `agent` 后，清单声明的普通 MCP 条目会被移除。
+在 `agent.skills` 中填技能 ID 和包内相对目录，例如 `"agent": { "skills": [{ "id": "summarize-notes", "path": "agent/skills/summarize-notes" }] }`。每个目录包含 `SKILL.md`。安装并启用应用、获准 `agent` 后，Nomi 的普通技能加载器读取包内文件。验收时在 Nomi 会话中调用该技能，核对它读取的正文和引用文件。预置技能随应用的启用和授权状态生效。
+
+用 `"agent": { "mcp": "mcp.json" }` 声明包内普通 MCP 配置，文件形如 `{ "servers": { "search": { "type": "http", "url": "https://mcp.example.com/mcp" } } }`。服务器需要显式填写 `http`、`sse` 或 `stdio`。安装启用并批准 `agent` 后，Main 将这些 MCP 配置登记到普通 MCP 列表，Agent 按同样的流程发现和调用手动添加与应用登记的工具。停用应用或撤回 `agent` 后，清单声明的普通 MCP 条目会被移除。
 
 HTTP MCP 需要 OAuth 时，在该条配置写入 `"oauth": {}`，需要指定权限时填写 `oauth.scopes`。安装后从现有 MCP 列表完成浏览器授权，再用 `client.sessions.byId(sessionId).mcp.list()` 核对应用当前可访问会话中的连接状态和工具数量。重新授权和退出登录使用同一个列表入口，应用包配置保持只读。
 
