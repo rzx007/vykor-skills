@@ -28,8 +28,8 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 先确定用户希望开发的 Web 应用目录。接入已有项目时，用用户指定的应用目录，或在当前工作区定位用户指向的 Web 应用入口。新建项目时，使用用户给出的空目录，或在当前任务工作区选一个未占用的子目录并告诉用户路径。本技能的链接和示例从技能目录读取，清单、应用代码和项目命令都以选定的 Web 应用目录为准。
 
 1. **现有项目**先看入口、包管理器、开发命令和构建路径。沿用现有框架、路由、组件和后端，把 Nomi 接入放进浏览器端入口或一个独立调试页。**空项目**以用户指定的框架起步，Vue 或 React 可以用[新建工程命令](references/web-ui.md#新建-vue-或-react-工程)。简单验证可直接复制无框架的[最小项目](assets/starter/README.md)。已有项目和部署站点的接法见[页面接入](references/web-ui.md)。
-2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.6.1`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
-3. 启动项目的开发服务，记录终端实际输出且运行 Nomi 桌面的电脑能访问的 HTTP/HTTPS 地址。已有远程站点可以沿用部署方式。热更新由项目开发服务器提供。
+2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.6.0`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
+3. 启动开发服务前，按下文先检查这个项目已有的窗口和服务。需要启动时，记录终端实际输出且运行 Nomi 桌面的电脑能访问的 HTTP/HTTPS 地址。已有远程站点可以沿用部署方式。热更新由项目开发服务器提供。
 
 应用需要用户选择本机目录并读取文本时，在清单声明 `workspace.select`，按[本机目录接入](references/web-ui.md#读用户选中的本机目录)从点击事件调用 `host.workspace.pick()`。
 
@@ -39,7 +39,15 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 
 ## 打开开发窗口
 
-本次任务涉及 AppHost 时（例如自定义标题栏、窗口拖动或最小化、目录选择、会话连接、应用存储），用终端发 HTTP 请求检查开发服务是否就绪。服务就绪后，第一次打开应用页面就用 `AppDevelopmentOpen` 或下面的手动开窗步骤。窗口已开时聚焦或刷新现有开发窗口。确认握手和授权后，再验证本次使用的能力。
+### 启动服务前
+
+1. 先查找当前会话是否提供 Nomi 工作台内置的 `AppDevelopmentStatus`。可用时，传入 Nomi 所在电脑上本项目 `app.manifest.json` 的绝对路径。
+2. 返回 `open: true` 时，用终端发 HTTP 请求检查返回的 `url`。能正常访问就直接沿用现有服务和窗口，继续开发。地址无响应时先检查原服务的终端或日志，确认已停止后再重启。
+3. 返回 `open: false`、查询失败或工具不可用时，先查本项目已有的终端输出、已知开发地址或部署地址。确认现有服务属于本项目且可访问，就沿用该地址。已有服务正在启动时等它就绪。确认本项目没有仍在运行或启动中的开发服务后再启动。端口有响应但归属不明时，先确认对应项目。
+
+### 服务就绪后
+
+窗口已打开时直接在现有窗口联调，需要时刷新。还需开窗时，调用 `AppDevelopmentOpen` 或使用下面的手动步骤。涉及 AppHost 时（例如自定义标题栏、窗口拖动或最小化、目录选择、会话连接、应用存储），确认页面握手和授权，再验证本次使用的能力。
 
 服务就绪后，以当前会话能否调用 Nomi 工作台内置的 `AppDevelopmentOpen` 选择开窗方式。工具按需显示时，先用当前会话的工具查找功能按名称查找。
 
@@ -53,9 +61,9 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 2. 点「选择项目目录」或「选择清单文件」，选择本机的项目目录或 `app.manifest.json`。
 3. 在「开发页面地址」填入实际 HTTP/HTTPS 地址，点「打开开发窗口」，按提示确认来源和能力。
 
-Main 启动开发后台。手动开窗或省略 `dataRoot` 时，默认用当前用户主目录下的 `.<appId>`，其中 `appId` 取清单的 `id`。同一个 `appId` 的不同开发副本需要隔离时，分别传不同的绝对目录。使用同一目录会访问同一份数据库，会话可见范围仍由应用授权决定，同一目录同一时间只由一个后台占用。需要继续用原有开发库时，传它原来的数据根目录。
+Nomi 桌面主进程（Main）给项目单独启动一个开发 daemon，负责管理会话和运行 Agent。Bun、Vite 等 Web 开发服务负责提供页面和热更新。手动开窗或省略 `dataRoot` 时，开发 daemon 默认用当前用户主目录下的 `.<appId>`，其中 `appId` 取清单的 `id`。同一个 `appId` 的不同开发副本需要隔离时，分别传不同的绝对目录。使用同一目录会访问同一份数据库，会话可见范围仍由应用授权决定，同一目录同一时间只由一个后台占用。需要继续用原有开发库时，传它原来的数据根目录。
 
-开发窗口以普通应用身份通过 AppHost 取得后台连接。联调结束后关闭窗口并确认，等 Nomi 停止开发后台再停 Web 开发服务。托管服务用正式安装的应用验收。开发窗口内的目录选择按清单授予 `workspace.select`。独立工作树、临时侧边聊天、Git 回执和目标窗口用 Nomi 自带的工作台验收。 [工作台能力参考](references/web-ui.md#工作台的会话准备和临时会话)
+开发窗口以普通应用身份通过 AppHost 连到该项目的开发 daemon。联调结束后，按用户要求处理沿用的窗口和服务。需要收尾时，先关闭开发窗口并确认，等 Nomi 停止开发 daemon 再停本轮启动的 Web 开发服务。托管服务用正式安装的应用验收。开发窗口内的目录选择按清单授予 `workspace.select`。独立工作树、临时侧边聊天、Git 回执和目标窗口用 Nomi 自带的工作台验收。 [工作台能力参考](references/web-ui.md#工作台的会话准备和临时会话)
 
 ## 数字员工远程服务
 
@@ -63,16 +71,17 @@ Main 启动开发后台。手动开窗或省略 `dataRoot` 时，默认用当前
 
 ## 调用 Agent
 
-应用需要 Nomi Agent 能力时，把实际发送入口接到 AppHost 授权的 Nomi 会话，用 `BobanNomiClient` 的 `session.prompt()` 发消息，从同一个 Run 读取结果。第三方聊天或终端组件负责界面交互。模型供应商决定 daemon 使用的连接。应用直连模型须有用户明确要求，调用路径以供应商文档为准。
+应用需要 Agent 时，从实际发送入口用 `session.prompt()` 提交输入，从同一个 Run 读取回复。第三方组件负责界面交互。应用直连模型须有用户明确要求，调用路径以供应商文档为准。
 
-模型来源还未明确时，先向用户说明下面两种接法。
+应用自带模型时，先确定连接从哪里来。模型来源待定时，可以先实现业务页面和待配置提示。
 
-- **自带供应商**。使用开发者提供的模型 ID、模型 API 地址和 API key。供应商标识由应用代码管理。 [模型目录和连接](references/test-model.md)
-- **数字员工服务（可选）**。登录后取得账号访问令牌，再用它请求 `GET /digital/api/v1/model/provider`，获取模型服务的 Base URL（`apiUrl`）和 API key。需要模型列表时，用该 API key 请求 `GET {apiUrl}/models`。登录入口和登录后的业务流程由应用决定。 [数字员工登录](references/digital-employee-api.md#登录) · [获取模型配置和目录](references/digital-employee-api.md#模型目录)
+- **用户自带供应商**。沿用用户或开发者提供的模型 ID、OpenAI 兼容 `baseUrl` 和模型 `apiKey`。供应商标识由应用管理。 [模型目录和连接](references/test-model.md)
+- **数字员工（可选）**。应用按自己的流程登录，用账号访问令牌获取当前账号的模型地址 `apiUrl` 和模型 `apiKey`，再用模型 key 读取模型列表。交给 Client SDK 的是模型地址和模型 key，账号令牌留在应用的登录流程。 [数字员工模型配置](references/digital-employee-api.md#模型目录)
 
-模型来源待定时，可以先实现业务页面和待配置提示。取得模型来源后，把目录和执行连接一并传给 SDK。供应商的 `connection` 支持开发者配置的地址和密钥，或从当前登录异步取得。应用界面用目录生成选项，用户选模型即可发消息。正式安装时在清单里声明并获批模型网关的 HTTPS 来源。 [模型目录和连接](references/test-model.md)
-
-在开发窗口用 `connectAppHost()` 握手。核对 `session-resources-v1` 和 `agent` 授权，再用 `host.getAuthorizedAgentConnection()` 返回的 `clientOptions` 和开发者提供的 `providers` 列表或异步加载函数创建 `BobanNomiClient`。从 `client.models.list()` 选供应商 `name` 和模型 `id`，填入 `client.sessions.create()` 的 `configuration.model`。用 AppHost 选择项目时传 `workspaceId`，项目外会话传 `outsideProject: true`。直接连接已有 daemon 时，可以传由该后台访问的执行目录作为 `cwd`。 [Starter 开发窗口步骤](assets/starter/README.md#跑起来)
+1. 页面用 `connectAppHost()` 握手，核对 `session-resources-v1` 和 `agent` 授权。`host.getAuthorizedAgentConnection()` 返回 `clientOptions` 供 SDK 使用，连接到哪个 daemon 由桌面主进程绑定。开发窗口连到使用独立数据和模型配置的项目开发 daemon。正式安装的应用和工作台对话使用当前桌面连接的 daemon。
+2. 用 `clientOptions` 和应用的 `providers` 初始化 `BobanNomiClient`。每个供应商提供模型列表和 `connection`。`client.models.list()` 只提供选择模型所需的数据。要使用当前 daemon 已配置的模型时，可以省略 `providers`，直接读该 daemon 的模型目录。开发预览和打包共用一份清单，在清单里声明正式安装时要批准的模型网关 HTTPS 来源。
+3. 把选中的供应商 `name` 和模型 `id` 填入 `client.sessions.create()` 的 `configuration.model`，已有会话用 `session.configuration.update()` 保存模型选择。用 AppHost 选择项目时传 `workspaceId`，项目外会话传 `outsideProject: true`。直接连接已有 daemon 时，可传该 daemon 能访问的 `cwd`。
+4. 创建会话或保存模型选择时，页面中的 Client SDK 读取选中供应商的 `connection`。配置成异步函数时，也由页面中的 SDK 调用。SDK 把模型地址和 key 通过 AppHost 提交给当前 daemon。随后调用 `session.prompt()`，由该 daemon 使用会话绑定的连接请求模型网关。 [完整调用时序](references/test-model.md#页面如何把模型连接交给-daemon) · [Starter 开发窗口步骤](assets/starter/README.md#跑起来)
 
 同一页面共享的 Agent 连接由 AppHost 管理。组件用自己的 `AbortController` 取消请求和订阅。需要停止后台运行时，调用 `session.interrupt()`。
 
@@ -106,7 +115,7 @@ Main 启动开发后台。手动开窗或省略 `dataRoot` 时，默认用当前
 - 本机目录验收从已批准 `workspace.select` 的应用窗口开始。确认取消选择、列出目录、读取文本，以及刷新后用保存的目录 ID 重新打开。再停止 Agent 后台，检查当前应用仍能列目录和读文本。
 - 托管服务验收从已安装的应用启动，观察 `host.service` 的就绪状态并提交一笔业务。页面刷新后用原请求 ID 查结果，完全退出 Nomi 桌面后确认进程已停止。
 - 用户要发布可安装 ZIP 时，按安装后的实际地址和服务在 Nomi 验收本次功能。开发源码 ZIP 标明用途。
-- 加载失败先检查服务地址和页面来源。握手失败先确认打开的是开发窗口，再核对 Nomi、SDK 版本和本次使用的宿主功能。模型列表为空时检查传入的 `providers`。模型不可运行时核对应用提供的连接、当前账号和所选模型。 [模型目录和连接](references/test-model.md)
+- 加载失败先检查服务地址和页面来源。握手失败先确认打开的是开发窗口，再核对 Nomi、SDK 版本和本次使用的宿主功能。模型列表为空时，先确认目录来自应用传入的 `providers`，还是当前 daemon。模型不可运行时，核对开发窗口连到的 daemon、所选模型以及该会话绑定的网关地址和模型 key 来源。 [模型目录和连接](references/test-model.md)
 - 实际验收记录加载地址、Nomi 和 SDK 版本。手动开窗以用户反馈或实际的宿主连接结果为准。Agent 验收从应用实际发送入口追到 `session.prompt()`，确认同一次 Nomi 运行返回回复，并在刷新后核对原会话、运行和回复。切换项目时 Nomi 会先保存旧页面并停止原开发后台。
 - 应用接入审批或提问时，从自己的会话触发对应请求，核对原请求 ID、用户决定和同一次运行的后续状态。
 

@@ -12,10 +12,10 @@
 | --- | --- | --- |
 | 远程账号服务 | 环境提供的账号服务地址，加 `/api/v2/portal/auth/…` 或 `/api/v2/auth/…` | 登录后在受保护请求中提供账号访问令牌 |
 | 远程业务服务 | 环境提供的业务服务地址，加 `/digital/api/v1/…` | 账号访问令牌 `access_token` |
-| 远程模型服务 | 模型配置返回的 `apiUrl`，加 `/models` | 同次配置返回的模型 `apiKey` |
-| Nomi daemon | 应用传给 Client 的 `baseUrl` | daemon `token` 或 AppHost 提供的会话连接 |
+| 远程模型网关 | 模型配置返回的 `apiUrl`。查询目录时加 `/models` | 同次配置返回的模型 `apiKey` |
+| Agent daemon | 桌面应用用 AppHost 给当前窗口提供的连接。Node 直接连接时使用目标 daemon 的地址 | AppHost 授权的会话连接，或直连 daemon 的 `token` |
 
-受保护 HTTP 请求使用 `Authorization: Bearer <对应凭证>`，JSON 请求设置 `Content-Type: application/json`。账号服务部分部署还有额外发布前缀，以实际完整地址为准。账号凭证由应用后台持有，模型连接按需交给 SDK。
+受保护 HTTP 请求使用 `Authorization: Bearer <对应凭证>`，JSON 请求设置 `Content-Type: application/json`。账号服务部分部署还有额外发布前缀，以实际完整地址为准。应用通过自己的登录流程管理账号令牌。获取模型配置时使用 `access_token`，请求模型网关时使用模型 `apiKey`。
 
 ## 登录
 
@@ -59,12 +59,12 @@
 
 1. 用账号访问令牌请求 `GET /digital/api/v1/model/provider`。个人请求显式传 `billing_scope=personal` 或省略查询参数。企业请求传 `billing_scope=enterprise&enterprise_id=<企业ID>`。读取响应 `{code,msg,data}` 中的 `data.apiUrl`、`data.apiKey` 和默认模型 `data.modelName`。个人配置核对 `ownerUserId` 和 `isActive`。原企业调用检查配置已启用、必要字段有效且 key 以 `ent_` 开头，正式凭证规则按目标环境确认。
 2. 用同次配置的 `apiKey` 请求 `GET {apiUrl}/models`，保留基础路径，例如 `/v1`。示例读取 `{"data":[{"id":"example-chat","display_name":"示例模型"}]}`。原通用解析还接受顶层数组或 `models` 数组，认字符串项或对象的 `id`、`name`、`model`。需要展示能力时读取可选的 `capabilities.supports_vision`、`supports_reasoning`、`max_input_tokens`、`context_window` 等。模型目录请求返回 401 或 403 时，核对模型 key 和服务权限。资费以计费服务为准。
-3. 用模型 ID、显示名和需要的能力生成 `models`，把同一账号的 `apiUrl` 和 `apiKey` 配成供应商的 `connection`。一起传给 `BobanNomiClient`。模型选项从 `client.models.list()` 取得。应用切换账号时取消旧请求，按新账号重建 Client。
-4. 用选项的供应商 `name` 和模型 `id` 设置 `configuration.model`。调用 `session.prompt()` 发消息，以 `session.waitForRun()` 读取结果。Nomi 用应用提供的模型连接执行。 [会话示例](./test-model.md)
+3. 用模型 ID、显示名和需要的能力生成 `models`，把同一账号的 `apiUrl` 和模型 `apiKey` 配成供应商的 `connection`。通过 `providers` 提供给 `BobanNomiClient`。模型选项从 `client.models.list()` 取得。应用切换账号时取消旧请求，按新账号重建 Client。
+4. 用选项的供应商 `name` 和模型 `id` 设置 `configuration.model`。新建会话或保存模型选择时，页面 SDK 把网关地址和模型 key 提交给 AppHost 为当前窗口绑定的 daemon。随后用 `session.prompt()` 发消息，由该 daemon 使用这份连接请求数字员工模型网关，以 `session.waitForRun()` 读取结果。 [会话示例](./test-model.md)
 
 ### 把远程模型交给 SDK
 
-下面的 `remoteModels` 是应用已取得的模型列表，`loadModelConnection` 按当前登录返回 `{ baseUrl: apiUrl, apiKey, apiFormat: "openai" }`。`clientOptions` 由 AppHost 的 `host.getAuthorizedAgentConnection()` 提供。
+下面的 `remoteModels` 是应用已取得的模型列表。`loadModelConnection` 是应用在页面里实现的加载函数，SDK 在创建会话或保存模型选择时调用它。如果应用用自己的服务端管理登录，页面函数向该服务端取得 `{ baseUrl: apiUrl, apiKey, apiFormat: "openai" }`。SDK 通过 `host.getAuthorizedAgentConnection()` 提供的 `clientOptions` 把模型连接提交给当前窗口所连的 daemon。在开发窗口中，接收方是该项目的开发 daemon。 [完整调用时序](./test-model.md#页面如何把模型连接交给-daemon)
 
 ```js
 import { BobanNomiClient } from "@bobannomi/client"
