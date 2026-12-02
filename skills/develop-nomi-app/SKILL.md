@@ -28,7 +28,7 @@ description: 为 Nomi 创建独立 Web 应用，或用 AppHost 和应用清单�
 先确定用户希望开发的 Web 应用目录。接入已有项目时，用用户指定的应用目录，或在当前工作区定位用户指向的 Web 应用入口。新建项目时，使用用户给出的空目录，或在当前任务工作区选一个未占用的子目录并告诉用户路径。本技能的链接和示例从技能目录读取，清单、应用代码和项目命令都以选定的 Web 应用目录为准。
 
 1. **现有项目**先看入口、包管理器、开发命令和构建路径。沿用现有框架、路由、组件和后端，把 Nomi 接入放进浏览器端入口或一个独立调试页。**空项目**以用户指定的框架起步，Vue 或 React 可以用[新建工程命令](references/web-ui.md#新建-vue-或-react-工程)。简单验证可直接复制无框架的[最小项目](assets/starter/README.md)。已有项目和部署站点的接法见[页面接入](references/web-ui.md)。
-2. 需要连接宿主时安装公开 `@bobannomi/app-host`，需要 Agent 会话或由应用安装技能包时再装 `@bobannomi/client`。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install`，安装发布版 AppHost 和 Client `0.7.0`，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
+2. 安装 `@bobannomi/app-host` 调用窗口和本机能力。需要 Agent 会话或安装应用已经取得的技能包时，继续用 AppHost 取得获准的连接，再用 `@bobannomi/client` 调用 daemon。已有项目沿用包管理器和锁文件。复制 Starter 后运行 `npm install` 安装固定版本，并选用支持应用模型连接的 Nomi。在项目根填写自己的应用 ID、名称、入口和权限。只验证页面和路由时，权限数组可留空，沿用项目原有依赖。 [版本和安装](assets/starter/README.md#版本) · [Starter 清单](assets/starter/app.manifest.json)
 3. 启动开发服务前，按下文先检查这个项目已有的窗口和服务。需要启动时，记录终端实际输出且运行 Nomi 桌面的电脑能访问的 HTTP/HTTPS 地址。已有远程站点可以沿用部署方式。热更新由项目开发服务器提供。
 
 应用需要用户选择本机目录并读取文本时，在清单声明 `workspace.select`，按[本机目录接入](references/web-ui.md#读用户选中的本机目录)从点击事件调用 `host.workspace.pick()`。
@@ -97,6 +97,7 @@ Nomi 桌面主进程（Main）给项目单独启动一个开发 daemon，负责�
 
 - **声明工具。** 在清单声明 `agent` 并取得授权。创建会话时在 `configuration.tools.allowed` 填需要的工具名，例如 `WebSearch`、`WebFetch` 或 `AskUser`。`allowed: []` 关闭所有工具，省略 `allowed` 使用后台和角色的默认工具范围，仍受权限限制。
 - **获取运行状态。** 用 `client.sessions.byId(sessionId)` 取得会话对象，再用 `session.prompt()` 提交输入。用回执里的 `run.id` 区分本次运行。回执尚无 `run` 或回包丢失时，按原输入 ID 从 `session.getState()` 或后续更新查输入和关联的运行。用 `session.observe({ signal })` 同时读取运行、消息和权限。 [Starter 会话示例](assets/starter/nomi-app.js)
+- **展示会话列表中的目标。** 从 `client.sessions.getActivity()` 读取 `goalActivity` 和 `attentionSeq`。目标等待回答时，列表显示后台给出的待处理状态。 [读取活动摘要](references/web-ui.md#会话里的权限后台任务和附件)
 - **处理审批和提问。** 会话可以用 `configuration.approvalMode: "ask"` 让需要审批的操作等待用户决定。普通应用用同一个 Client 观察自己获准访问的会话的运行和待处理请求。`Shell`、`Write` 等普通工具审批按用户选择用 `client.permissions.requests.reply()` 提交，`AskUser` 提问用 `requests.answerQuestion()` 提交。两者都使用原请求 ID。应用决定如何把请求交给用户，daemon 核对会话和请求，再决定运行能否继续。 [审批和提问入口](references/web-ui.md#会话里的权限后台任务和附件)
 
   联调普通应用的工具审批时，使用支持应用回复人工审批的 Nomi 后台。Nomi 1.2.38 可以查到 `Shell` 或 `Write` 的待审请求，提交回复时会返回 `403 resource_unavailable`。

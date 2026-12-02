@@ -52,6 +52,7 @@ AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"
 - 使用 AppHost 授权的页面 Client，在自己的会话内用 `client.permissions.requests.list({ sessionId, status: "pending" })` 或从 `session.observe({ signal })` 的 `permissions` 读取待处理请求。在等待运行时把请求交给用户。`Shell`、`Write` 等普通工具审批用原请求 ID 调用 `requests.reply()`，单次批准传 `{ status: "approved", decision: "once" }`，拒绝传 `{ status: "denied" }`。支持 `features.questions >= 1` 的后台可用 `requests.answerQuestion(request.id, { answer })` 回复 `AskUser`。答案用 `JSON.stringify({ selected, custom })` 编码，两个对象都以从 0 开始的题号为键。`selected` 的值是从 0 开始的选项下标数组，`custom` 的值是用户填写的文字。
 - daemon 核对原请求、会话授权及当前待处理状态。后台要求由原宿主连接回复时，通过这条获准的宿主连接处理。查询或撤销已保存的批准需要有管理该授权权限的后台连接。
 - 后台任务用 `session.jobs.list()` 查询，后续读取或等待传返回的 `job.target`，其中子 Agent 目标还带 `runId`。持续展示会话时用 `session.observe({ signal })`，断流后 SDK 会用最新会话快照恢复。
+- 使用 Client `0.8` 和支持目标活动的 daemon 时，从 `client.sessions.getActivity()` 读取待关注游标 `attentionSeq`、目标状态 `goalActivity`，以及当前待处理的工具审批和提问 ID。目标事件的 `payload.goalActivity` 用于观察目标自身的变化。刷新后先读取会话当前状态，再接续事件。
 - 由宿主提供 `attachments-v1` 且已经取得当前草稿目标时，用 `host.attachments.getConnection({ targetId })` 取得受限连接，再用它的 `clientOptions` 创建 `BobanNomiClient`。上传使用该目标的草稿 ID。保存原 `requestId`、`draftId`、SHA-256、字节数、文件名、媒体类型和后台数据身份，回包丢失时在原范围用 `client.attachments.getUpload(original)` 查询。
 
 ## 托管本机服务
@@ -66,16 +67,18 @@ AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"
 
 | 场景 | 从哪里操作 |
 | --- | --- |
-| 用户从 Nomi 官方目录选技能 | 打开 Nomi 技能管理的「官方技能市场」，选择条目和个人或项目范围后安装。SDK 中的 `client.skills.marketplace.*` 供宿主管理连接使用 |
+| 用户从 Nomi 官方目录选技能 | 打开 Nomi 技能管理的「官方技能市场」，选择条目和个人或项目范围后安装。内置工作台和管理连接通过 SDK 使用同一市场 |
 | 用户手头已有自己的技能文件 | 如果拿到的是 ZIP，先解包。保留引用文件的原有相对路径。个人技能入口放在 `<dataRoot>/skills/<技能名>/SKILL.md`，项目技能入口放在 `<项目目录>/.bobannomi/skills/<技能名>/SKILL.md`。`dataRoot` 是当前 Nomi 后台的数据目录，桌面默认使用 `~/.bobannomi` |
 | App 页面提供 ZIP 安装 | App 取得 ZIP 后调用 [`client.skills.install()`](#安装技能包)。来源可以是 App 自己的技能市场、文件选择器或已有资源。App 自己决定页面展示哪些条目，以及用户能选择哪些条目 |
 | 开发者要随 App 提供固定技能 | 用 [`agent.skills`](#随应用提供-skill-和普通-mcp) 声明 App 安装包内的技能目录。启用 App 并批准 `agent` 后，Nomi 加载这些预置技能 |
+
+SDK `0.8` 中，全局插件、技能、MCP、供应商和渠道管理通过 Client 调用 daemon。普通应用用自己的页面连接操作获准的会话与技能安装。管理脚本使用目标 daemon 接受的管理连接。AppHost 处理文件对话框、剪贴板等当前窗口的操作。
 
 官方市场安装、手动添加和 `client.skills.install()` 写入的技能，最终按 Nomi 的个人或项目范围使用。刷新 Nomi 技能管理的「已安装」可核对这些技能，项目技能在项目登记后显示。`client.skills.list()` 查询的是 Nomi 的已安装技能目录。App 自己的市场列表由 App 页面或业务后台提供。
 
 ## 安装技能包
 
-1. 在清单声明 `agent` 和 `skills.install`，由用户批准后打开应用。联调时使用同版本的 Nomi 桌面和 daemon，以及支持 `client.skills.install()` 的 Client。验证源码版本时，从同一提交构建。
+1. 在清单声明 `agent` 和 `skills.install`，由用户批准后打开应用。安装同版本的 AppHost 和 Client `0.7.0` 或更新版本，并使用支持应用安装技能包的 Nomi 桌面和 daemon。验证源码时，用同一提交构建桌面、daemon 和 SDK。
 2. 沿用页面的 `host.getAuthorizedAgentConnection()` 和 `BobanNomiClient`。把一个技能打成 ZIP，根目录的入口文件准确写成 `SKILL.md`，附带文件一起打包。交给 `client.skills.install({ archive, scope: "personal" })`。需要安装到项目时，先批准 `workspace.select` 和 `workspace.execute`，用 `host.workspace.pick()` 选目录并在该项目创建会话。沿用同一个页面连接调用 `install({ archive, scope: "project", projectId })`。`projectId` 取自创建会话的返回值。
 3. 从返回的 `SkillInfo` 取得技能 ID，用 `client.skills.list()` 核对该技能已出现。同名且内容不同会返回冲突，保留已有文件。开发窗口的个人安装写入该项目自己的 daemon 数据目录。
 

@@ -6,6 +6,8 @@
 
 本例使用 Node.js 24。在复制后的 Starter 目录运行 `npm install`，按 `package.json` 安装 npm 发布的 AppHost 和 Client `0.7.0`。Nomi 桌面要支持 `getAuthorizedAgentConnection()`，后台还要支持应用模型连接和会话目录创建。
 
+验证较新版本时，把 AppHost 和 Client 一起升级到同一个已发布版本，保留锁文件。按下文在开发窗口发一条消息，刷新后核对会话 ID 和原回复。Starter 使用窗口的授权连接和会话接口，可继续用这条流程检查 `0.8`。
+
 ```sh
 npm install
 npm ls @bobannomi/app-host @bobannomi/client --depth=0
@@ -44,11 +46,13 @@ npm install --save-exact "/path/to/bobannomi-app-host.tgz" "/path/to/bobannomi-c
 
 Starter 的文本测试关闭了工具。在应用启用需要用户决定的工具后，用 `connectNomi()` 返回的 Client 观察当前会话的待处理请求，按原请求 ID 提交用户的工具审批或 `AskUser` 答案，再核对对应运行的后续状态。后台任务和草稿附件也有各自的 SDK 入口。 [页面连接参考](../../references/web-ui.md#会话里的权限后台任务和附件)
 
+扩展会话列表时，用 `connectNomi()` 返回的 Client 调用 `sessions.getActivity()`。条目中的 `goalActivity` 提供当前目标的状态，`attentionSeq` 用于记录哪些变化已读。
+
 ## 添加技能包安装
 
 本示例用于 App 页面发起技能包安装。用户要安装 Nomi 官方发布的技能时，从「官方技能市场」选择条目。用户已有自己的技能目录时，可以直接放进 Nomi 的个人或项目技能目录。 [选择技能接入方式](../../references/web-ui.md#选择技能接入方式)
 
-要扩展 Starter，在 `app.manifest.json` 的 `capabilities.required` 中增加 `skills.install`，并批准 `agent` 和 `skills.install`。确认 Client 提供 `client.skills.install()`。验证源码时，按上面的[版本步骤](#版本)安装同一提交打包的 SDK，并用同版本桌面和 daemon 重新打开开发窗口。准备一个根目录有 `SKILL.md` 的 ZIP。已有的 `connectNomi()` 返回页面的 Client。将 App 已取得的 ZIP（比如文件选择器返回的 `File`）交给它。
+要扩展 Starter，在 `app.manifest.json` 的 `capabilities.required` 中增加 `skills.install`，并批准 `agent` 和 `skills.install`。使用同版本的 AppHost 和 Client `0.7.0` 或更新版本，并用支持应用安装技能包的 Nomi 桌面和 daemon 打开开发窗口。验证源码时，按上面的[版本步骤](#版本)安装同一提交打包的 SDK。准备一个根目录有 `SKILL.md` 的 ZIP。已有的 `connectNomi()` 返回页面的 Client。将 App 已取得的 ZIP（比如文件选择器返回的 `File`）交给它。
 
 ```js
 const skill = await nomi.client.skills.install({ archive: file, scope: "personal" })
@@ -73,7 +77,7 @@ console.log(skill.id, skill.name)
 
 保留应用原有的路由和开发命令，把 `nomi-app.js` 加入浏览器端代码。`connectNomi()` 检查当前页面功能和安装授权，返回宿主、受限 Client 与当前数据身份。`sendMessage()` 在应用存储保存原请求，用 `client.sessions.create()` 让后台准备所选项目或项目外目录，确认创建成功后发送输入。`restoreLastMessage()` 核对安装与数据身份，查询原创建回执或按原输入 ID 查消息和回复。每次刷新只读原记录。页面卸载或热更新时，Starter 用 `AbortSignal` 结束自己的等待和订阅。AppHost 管理共享连接。需要工作台的独立工作树会话、侧边聊天或 Git 回执时，到 Nomi 自带的工作台验收。 [工作台能力参考](../../references/web-ui.md#工作台的会话准备和临时会话)
 
-完整输出和刷新恢复用 `session.waitForRun(runId)` 读取结果。流式输出用 `session.observe({ signal })` 观察会话，按 `message.runId` 读取本轮助手正文。回复方式在发送前选择。 [会话同步示例](../../../../apps/client-docs/src/content/docs/guides/sync-recovery.mdx)。需要刷新后查回执时，示例用浏览器的随机数接口提前生成并保存请求 ID。
+完整输出和刷新恢复用 `session.waitForRun(runId)` 读取结果。流式输出用 `session.observe({ signal })` 观察会话，按 `message.runId` 读取本轮助手正文。回复方式在发送前选择。需要刷新后查回执时，示例用浏览器的随机数接口提前生成并保存请求 ID。
 
 明确拒绝时，示例保留输入供修改。回包丢失时，刷新页面会按原输入 ID 查询，区分已有输入和结果待确认。
 

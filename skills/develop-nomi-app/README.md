@@ -4,6 +4,6 @@
 
 [最小项目](./assets/starter/README.md) 是可直接运行的无框架示例。[页面接入](./references/web-ui.md) 说明如何保留 Vue、React 或其他现有项目，并打开已部署的页面。[模型目录和连接](./references/test-model.md) 说明如何使用开发者提供的供应商、模型和 API key。新增示例代码放在最小项目目录，接入和排查说明放在 `references/`。
 
-会话源码随技能发布。安装、握手和刷新恢复见[最小项目](./assets/starter/README.md)。
+Starter 包含宿主连接、会话创建和刷新恢复的完整源码。接入现有项目时，从 [Starter 的连接与恢复步骤](./assets/starter/README.md) 核对用到的接口和版本。
 
 应用要接数字员工登录、模型、积分或充值时，查看[数字员工远程 API](./references/digital-employee-api.md)，其中有一段把模型列表交给 SDK 的示例。
