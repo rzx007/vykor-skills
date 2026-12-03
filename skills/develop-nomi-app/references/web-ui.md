@@ -1,6 +1,8 @@
 # 把 Web 页面接入 Nomi
 
-Nomi 开发窗口加载 Web 地址。应用原有的路由、组件、样式和后台由应用维护。需要调用 Nomi 时，在浏览器代码里增加 AppHost 连接。下面的按钮适合放在调试页，也可以接入现有业务组件。先验证握手，再按需接 Agent、存储等能力。
+Nomi 开发窗口加载 Web 地址。应用原有的路由、组件、样式和后台由应用维护。在浏览器代码中用 `connectAgent()` 连接项目的 daemon，用 `connectAppHost()` 接入窗口、存储和本机操作。下面的按钮适合放在调试页，也可以接入现有业务组件。
+
+需要在工作台增加侧栏页面、会话按钮或外观时，按 `create-plugin` 的流程用插件清单的 `components.desktop` 指向位置清单。工作台按清单加载离线页面，页面通过 `@bobannomi/plugin-view` 请求获准的动作。
 
 | 项目场景 | 开发时怎么打开 | Nomi 接入放在哪里 |
 | --- | --- | --- |
@@ -11,11 +13,13 @@ Nomi 开发窗口加载 Web 地址。应用原有的路由、组件、样式和�
 
 只验证页面和路由时，在 Nomi 开发窗口选择应用清单、填写页面地址即可。需要 AppHost 时，按[版本选择和安装命令](../assets/starter/README.md#版本)添加 `@bobannomi/app-host`，从用户操作发起连接，在 Nomi 开发窗口验收握手和授权。现有普通浏览器流程照常使用。需要 Agent 时，再添加 `@bobannomi/client`，并参考[会话示例](../assets/starter/nomi-app.js)接入。
 
+准备安装包时，按 [Nomi 应用 ZIP 交付规范](./build.md)核对实际入包内容。
+
 自定义标题栏继续用 `host.window`。支持本机窗口通道的 Nomi 桌面可在 Agent 断线时处理最小化、最大化与关闭。开发窗口关闭时仍会询问用户，页面可用时先等待保存。
 
 ## 读用户选中的本机目录
 
-在清单声明 `workspace.select`，由用户在打开开发窗口或安装应用时批准。点击「选择目录」时用下列流程，把文件列表和文本结果显示在页面中。
+点击「选择目录」时用下列流程。用户在 Nomi 的本机选择器确认目录后，把文件列表和文本结果显示在页面中。
 
 ```js
 const directory = await host.workspace.pick()
@@ -30,15 +34,17 @@ if (directory) {
 
 本机目录 ID 对应本应用获准读取的目录。后台管理程序可以用自己的 daemon 管理连接调用 `client.projects.list()`。选定 `projectId` 后，用 `client.sessions.getConfigurationOptions({ projectId })` 读取 `optionsRevision`，并在创建会话时一并提交。登记目录已换绑时，先重新查询选项。远程 daemon 的项目路径属于远程执行环境。
 
+重新关联项目目录时，用 `client.projects.rebind(project.id, path, { expectedPath: project.path })`，其中 `project.path` 是操作前读到的路径。即使路径没变，重新关联也会核对目录是否被替换。成功后从 `client.projects.listDirectories()` 读取 `dataScopeId`，并用同一份结果中项目的实际路径、`workspaceId` 和 `rootIdentity` 打开 Git 视图。
+
 获准使用 `trusted-desktop-v1` 的页面可以通过 `host.desktop` 查询已绑定目录的文件和 Git 状态。使用 `host.desktop.terminals` 时，未绑定会话的本机目标由 Main 启动终端，绑定会话的目标使用 daemon 中该会话的执行环境。创建或重启的结果未知时，保留原请求并用 `host.desktop.terminals.getRequest` 核对。仅查看已有会话终端时，用 `client.sessions.byId(sessionId).terminals`。
 
 ## 工作台的会话准备和临时会话
 
-`connectAppHost()` 返回 `AppHost`。先用 `host.hasFeature()` 检查窗口提供的功能。普通应用用经 `agent` 授权的 `host.getAuthorizedAgentConnection()` 取得受限连接，交给 Client 管理会话和运行。共享连接由 AppHost 释放。组件卸载时，用自己的 `AbortSignal` 取消请求或订阅。Starter 的项目选择和项目外会话在开发窗口验证。独立工作树、临时侧边聊天、Git 回执和目标窗口按下面的步骤在 Nomi 自带的工作台验证。
+`connectAppHost()` 提供窗口、存储和桌面工具，可用 `host.hasFeature()` 检查窗口提供的功能。开发预览和正式发行版的页面从 `@bobannomi/app-host` 导入 `connectAgent()`，把 `clientOptions` 交给 Client 直连当前 daemon。页面退出或被替换时由桌面释放连接。组件卸载时，用自己的 `AbortSignal` 取消请求或订阅。Starter 的项目选择和项目外会话在开发窗口验证。独立工作树、临时侧边聊天、Git 回执和目标窗口在 Nomi 自带的工作台验证。
 
-AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"` 时，在 Nomi 重新加载页面后重新握手，按原会话 ID 恢复。当前会话连接仍然有效时，可在订阅重连期间用 `session.interrupt({ expectedRunId })` 停止指定的 Run。回包不明时用 `session.getState()` 查该 Run。
+AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"` 时，在 Nomi 重新加载页面恢复宿主操作。Agent 连接失效后重新调用 `connectAgent()`，核对数据范围再读取原会话。现有 Agent 连接仍有效时，用 `session.interrupt({ expectedRunId })` 停止指定的 Run。回包不明时用 `session.getState()` 查该 Run。
 
-- **选择项目或项目外会话**。Starter 在开发窗口用 `host.workspace.list()` 列出应用已授权的目录，用 `host.workspace.pick()` 添加本机项目。用 `client.sessions.create()` 创建会话，选项目时传 `workspaceId`，选项目外时传 `outsideProject: true`。目录选择和项目执行分别需要 `workspace.select` 和 `workspace.execute`。确认创建成功后再发送输入。
+- **选择项目或项目外会话**。Starter 在开发窗口用 `host.workspace.list()` 列出应用已授权的目录，用 `host.workspace.pick()` 添加本机项目。用 `client.sessions.create()` 创建会话，选项目时传 `workspaceId`，选项目外时传 `outsideProject: true`。直接用返回的会话对象发送输入。
 - **独立工作树会话**。在 `session-controls-v1` 可用且已授予 `workspace.execute` 时，保存已登记的 `workspaceId`、`dataScopeId`、`sessionId`、`requestId` 和配置，再用 `host.sessions.preparation.create(original)` 提交，`original.taskLocation` 填 `"worktree"`。项目外的会话只支持 `outsideProject: true` 与 `taskLocation: "current"`。daemon 准备目录并保存会话绑定。收到 `retry: "query"` 和原 `requestId` 时，用 `host.sessions.preparation.getResult(original)` 查原回执。工作台可在测试 Git 项目中新建会话，选择「任务工作位置 → 独立工作目录」后发送消息，核对执行目录并清理测试会话。
 - **临时侧边聊天**。在 `auxiliary-sessions-v1` 可用时，以当前页面的原会话 `connection` 和 `sessionId` 调 `host.sessions.auxiliary.getOptions`。提交 `open(original)` 前，把选项 ID、`optionsRevision`、原会话连接、会话 ID、`requestId` 与 `id` 留在页面内。`open` 返回临时会话连接，`get(original)` 查询原回执。结束时用 `close(original)` 关闭临时会话，Main 收到关闭回执后释放它的页面连接。保留原会话连接，供回包不明时查询 `closed` 回执。在工作台的「侧边聊天」发送测试消息，关标签时确认「关闭并销毁」。
 - **Git 回执和窗口**。对已绑定目标发起 `switchBranch` 或 `createBranch` 前保存分支名、预期 HEAD 和 `requestId`。用 `host.desktop.git.getOperation({ targetId, requestId, original })` 查原回执，`original` 形如 `{ kind: "git.switchBranch", body: { branch, expectedHead } }`。重开页面时先核对数据范围与原目录身份，再绑定该目录取新的目标 ID。用完释放目标。当前宿主窗口走 `host.window`。其他已打开的目标窗口走 `host.desktop.windows`，由宿主校验它们与页面和目标的归属。
@@ -49,11 +55,22 @@ AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"
 
 ## 会话里的权限、后台任务和附件
 
-- 使用 AppHost 授权的页面 Client，在自己的会话内用 `client.permissions.requests.list({ sessionId, status: "pending" })` 或从 `session.observe({ signal })` 的 `permissions` 读取待处理请求。在等待运行时把请求交给用户。`Shell`、`Write` 等普通工具审批用原请求 ID 调用 `requests.reply()`，单次批准传 `{ status: "approved", decision: "once" }`，拒绝传 `{ status: "denied" }`。支持 `features.questions >= 1` 的后台可用 `requests.answerQuestion(request.id, { answer })` 回复 `AskUser`。答案用 `JSON.stringify({ selected, custom })` 编码，两个对象都以从 0 开始的题号为键。`selected` 的值是从 0 开始的选项下标数组，`custom` 的值是用户填写的文字。
+- 用 `client.permissions.requests.list({ sessionId, status: "pending" })` 或从 `session.observe({ signal })` 的 `permissions` 读取当前会话的待处理请求。在等待运行时把请求交给用户。`Shell`、`Write` 等普通工具审批用原请求 ID 调用 `requests.reply()`，单次批准传 `{ status: "approved", decision: "once" }`，拒绝传 `{ status: "denied" }`。支持 `features.questions >= 1` 的后台可用 `requests.answerQuestion(request.id, { answer })` 回复 `AskUser`。答案用 `JSON.stringify({ selected, custom })` 编码，两个对象都以从 0 开始的题号为键。`selected` 的值是从 0 开始的选项下标数组，`custom` 的值是用户填写的文字。
 - daemon 核对原请求、会话授权及当前待处理状态。后台要求由原宿主连接回复时，通过这条获准的宿主连接处理。查询或撤销已保存的批准需要有管理该授权权限的后台连接。
 - 后台任务用 `session.jobs.list()` 查询，后续读取或等待传返回的 `job.target`，其中子 Agent 目标还带 `runId`。持续展示会话时用 `session.observe({ signal })`，断流后 SDK 会用最新会话快照恢复。
 - 使用 Client `0.8` 和支持目标活动的 daemon 时，从 `client.sessions.getActivity()` 读取待关注游标 `attentionSeq`、目标状态 `goalActivity`，以及当前待处理的工具审批和提问 ID。目标事件的 `payload.goalActivity` 用于观察目标自身的变化。刷新后先读取会话当前状态，再接续事件。
-- 由宿主提供 `attachments-v1` 且已经取得当前草稿目标时，用 `host.attachments.getConnection({ targetId })` 取得受限连接，再用它的 `clientOptions` 创建 `BobanNomiClient`。上传使用该目标的草稿 ID。保存原 `requestId`、`draftId`、SHA-256、字节数、文件名、媒体类型和后台数据身份，回包丢失时在原范围用 `client.attachments.getUpload(original)` 查询。
+- 普通草稿附件用现有 Client 的 `client.attachments.upload()`。保存原 `requestId`、`draftId`、SHA-256、字节数、文件名、媒体类型和后台数据身份，回包丢失时用 `client.attachments.getUpload(original)` 查询。宿主捕获的截图等本机资源可通过 `host.attachments.getConnection({ targetId })` 绑定到相应的草稿。
+- 临时侧聊第一次添加文件时，先打开临时会话，再用 `open` 返回的连接和 `sessionId` 上传文件。发送时沿用同一个草稿 ID，查回执、读取和删除也传入该临时会话的 `sessionId`。关闭侧聊后，daemon 释放该会话的临时附件占用。
+- 释放草稿附件时调用 `client.attachments.delete(assetId, { draftId })`，使用原上传的草稿 ID。原上传传了 `sessionId` 时，释放占用时一并传入。
+
+## 确定后台交付方式
+
+先确认生产环境里的后台由谁启动、部署在哪里。开发时同一个仓库启动前后端，或者通过 Vite 代理访问 `/api`，只说明当前怎么联调。
+
+- **随应用发布**。在清单声明 `service` 和 `app.service`，把运行所需的入口、脚本或二进制及依赖纳入 ZIP。页面用 `host.service` 访问。在目标设备安装 ZIP，验证 Nomi 能启动服务、健康检查通过，页面能发出真实业务请求。 [托管本机服务](#托管本机服务) · [ZIP 内容](./build.md#可选的服务和-agent-资源)
+- **独立部署**。后台沿用自己的构建和上线流程，页面使用生产 API 地址。ZIP 按清单收集要随包发布的 UI 和其他资源。用安装后的页面验证 API 可达、登录和业务请求。已有 Cookie 登录时优先核对页面和 API 能否沿用同源 HTTPS 部署。 [登录接入建议](#cookie-与业务鉴权)
+
+页面类型单独确定。包内页面和远程页面都可以使用 Nomi 托管服务。
 
 ## 托管本机服务
 
@@ -62,6 +79,25 @@ AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"
 3. 等待 `host.service.getStatus()` 返回 `ready`，再用 `getConnection()` 发一笔真实业务并记录请求 ID。刷新页面后用原 ID 查询结果。完全退出 Nomi 桌面会停止服务，单独重启 Agent 后台不会启动应用服务。
 4. 要发布托管服务的 MCP 工具，在 `service.mcpPath` 填服务内的绝对路径，例如 `"/mcp"`，并提供标准 Streamable HTTP。批准 `app.service` 后，Main 在服务通过健康检查时登记。临时失败由 Main 自动补发。
 5. 核对停止服务后当前 daemon 的 MCP 条目仍可见，再打开应用确认同名条目可调用。单独重启 daemon 后，检查仍就绪的服务会重新登记。
+
+### Cookie 与业务鉴权
+
+页面通过 `host.service.getConnection()` 拿到的 `connection.fetch` 由桌面主进程转发给该连接绑定的已安装服务。页面显式传入的 `Authorization` 会转发。主进程会过滤请求中的 `Cookie` 和 `Cookie2`，以及响应中的 `Set-Cookie` 和 `Set-Cookie2`。连接不使用浏览器的 Cookie 状态，设置 `credentials: "include"` 也不会带入浏览器 Cookie。登录接口成功后，业务请求仍返回 `401` 时，检查页面是否随请求传了业务令牌，以及服务是否接受该令牌。
+
+- **沿用网页登录**。把页面和业务 API 部署到同一个 HTTPS 来源，在清单用 `ui.type: "remote"` 加载页面。页面用普通 `fetch` 请求同源 `/api`，继续使用站点自己的登录会话和跨站请求防护。生产环境要有实际的 `/api` 路由，Vite 开发代理只在开发服务器中生效。 [远程页面接入](#无框架和远程页面)
+- **让 Nomi 启动本机后台**。在清单的 `service` 声明启动方式，页面用 `connection.fetch` 调用。服务先校验主进程注入的连接凭据。业务需要登录时，由应用另外建立用户会话。
+
+托管服务可以在登录成功后用 JSON 返回一个短期有效的 `sessionToken`。页面从响应取出令牌，在后续请求中用 `Authorization: Bearer` 传给服务。下面的 `/api/me` 是应用定义的路由。
+
+```js
+const response = await connection.fetch(`${connection.baseUrl}/api/me`, {
+  headers: { Authorization: `Bearer ${sessionToken}` },
+});
+```
+
+服务从会话确定当前用户，并检查该用户对本次操作的权限。过期会话应被拒绝，退出时应在服务端撤销会话。安装 ZIP 后，验证登录后可以调用受保护的接口，退出后旧令牌会被拒绝。
+
+若本机服务需要调用依赖 Cookie 的上游 API，由服务按用户保管上游 Cookie，并在向上游发请求时携带。业务要求页面继续使用 `HttpOnly` Cookie 时，按上面的同源 HTTPS 方式接入。
 
 ## 选择技能接入方式
 
@@ -72,14 +108,16 @@ AppHost 返回 `details.reason: "host_port_closed"` 或 `"host_invalid_response"
 | App 页面提供 ZIP 安装 | App 取得 ZIP 后调用 [`client.skills.install()`](#安装技能包)。来源可以是 App 自己的技能市场、文件选择器或已有资源。App 自己决定页面展示哪些条目，以及用户能选择哪些条目 |
 | 开发者要随 App 提供固定技能 | 用 [`agent.skills`](#随应用提供-skill-和普通-mcp) 声明 App 安装包内的技能目录。启用 App 并批准 `agent` 后，Nomi 加载这些预置技能 |
 
-SDK `0.8` 中，全局插件、技能、MCP、供应商和渠道管理通过 Client 调用 daemon。普通应用用自己的页面连接操作获准的会话与技能安装。管理脚本使用目标 daemon 接受的管理连接。AppHost 处理文件对话框、剪贴板等当前窗口的操作。
+插件、技能、MCP、供应商和渠道都通过 Client 调用当前 daemon。管理脚本使用目标 daemon 接受的连接。AppHost 处理目录选择、剪贴板等当前窗口的操作。
+
+启用、停用和卸载插件成功后会返回 `message`。状态已保存但运行时刷新失败时，返回的 `warning` 说明如何刷新，`message` 也包含该提示。界面可用 `client.plugins.list({ cwd })` 核对最新列表。读取列表失败时，保留原操作的成功反馈，并让用户稍后刷新列表。
 
 官方市场安装、手动添加和 `client.skills.install()` 写入的技能，最终按 Nomi 的个人或项目范围使用。刷新 Nomi 技能管理的「已安装」可核对这些技能，项目技能在项目登记后显示。`client.skills.list()` 查询的是 Nomi 的已安装技能目录。App 自己的市场列表由 App 页面或业务后台提供。
 
 ## 安装技能包
 
-1. 在清单声明 `agent` 和 `skills.install`，由用户批准后打开应用。安装同版本的 AppHost 和 Client `0.7.0` 或更新版本，并使用支持应用安装技能包的 Nomi 桌面和 daemon。验证源码时，用同一提交构建桌面、daemon 和 SDK。
-2. 沿用页面的 `host.getAuthorizedAgentConnection()` 和 `BobanNomiClient`。把一个技能打成 ZIP，根目录的入口文件准确写成 `SKILL.md`，附带文件一起打包。交给 `client.skills.install({ archive, scope: "personal" })`。需要安装到项目时，先批准 `workspace.select` 和 `workspace.execute`，用 `host.workspace.pick()` 选目录并在该项目创建会话。沿用同一个页面连接调用 `install({ archive, scope: "project", projectId })`。`projectId` 取自创建会话的返回值。
+1. 使用支持 `connectAgent()` 的 AppHost，以及支持安装技能包的 Client、Nomi 桌面和 daemon。验证源码时，用同一提交构建桌面、daemon 和 SDK。
+2. 用 `connectAgent()` 取得 `clientOptions` 并创建 `BobanNomiClient`。把一个技能打成 ZIP，根目录的入口文件写成 `SKILL.md`，附带文件一起打包。交给 `client.skills.install({ archive, scope: "personal" })`。需要安装到项目时，用 `host.workspace.pick()` 选目录并在该项目创建会话。沿用同一个页面连接调用 `install({ archive, scope: "project", projectId })`。`projectId` 取自创建会话的返回值。
 3. 从返回的 `SkillInfo` 取得技能 ID，用 `client.skills.list()` 核对该技能已出现。同名且内容不同会返回冲突，保留已有文件。开发窗口的个人安装写入该项目自己的 daemon 数据目录。
 
 ## 随应用提供 Skill 和普通 MCP

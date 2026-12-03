@@ -5,13 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build"
-  },
-  "dependencies": {
-    "@bobannomi/app-host": "0.7.0",
-    "@bobannomi/client": "0.7.0"
+    "build": "node scripts/package.mjs build",
+    "check:app": "node scripts/package.mjs check",
+    "pack:app": "node scripts/package.mjs pack"
   },
   "devDependencies": {
+    "jszip": "3.10.1",
     "vite": "7.3.8"
   }
 }

@@ -60,13 +60,14 @@
 1. 用账号访问令牌请求 `GET /digital/api/v1/model/provider`。个人请求显式传 `billing_scope=personal` 或省略查询参数。企业请求传 `billing_scope=enterprise&enterprise_id=<企业ID>`。读取响应 `{code,msg,data}` 中的 `data.apiUrl`、`data.apiKey` 和默认模型 `data.modelName`。个人配置核对 `ownerUserId` 和 `isActive`。原企业调用检查配置已启用、必要字段有效且 key 以 `ent_` 开头，正式凭证规则按目标环境确认。
 2. 用同次配置的 `apiKey` 请求 `GET {apiUrl}/models`，保留基础路径，例如 `/v1`。示例读取 `{"data":[{"id":"example-chat","display_name":"示例模型"}]}`。原通用解析还接受顶层数组或 `models` 数组，认字符串项或对象的 `id`、`name`、`model`。需要展示能力时读取可选的 `capabilities.supports_vision`、`supports_reasoning`、`max_input_tokens`、`context_window` 等。模型目录请求返回 401 或 403 时，核对模型 key 和服务权限。资费以计费服务为准。
 3. 用模型 ID、显示名和需要的能力生成 `models`，把同一账号的 `apiUrl` 和模型 `apiKey` 配成供应商的 `connection`。通过 `providers` 提供给 `BobanNomiClient`。模型选项从 `client.models.list()` 取得。应用切换账号时取消旧请求，按新账号重建 Client。
-4. 用选项的供应商 `name` 和模型 `id` 设置 `configuration.model`。新建会话或保存模型选择时，页面 SDK 把网关地址和模型 key 提交给 AppHost 为当前窗口绑定的 daemon。随后用 `session.prompt()` 发消息，由该 daemon 使用这份连接请求数字员工模型网关，以 `session.waitForRun()` 读取结果。 [会话示例](./test-model.md)
+4. 用选项的供应商 `name` 和模型 `id` 设置 `configuration.model`。新建会话或保存模型选择时，页面 SDK 把网关地址和模型 key 提交给 AppHost 为当前窗口绑定的 daemon。用会话对象的 `session.prompt({ text })` 发消息，由该 daemon 使用这份连接请求数字员工模型网关。用 `session.waitForRun(run.id)` 等待结果并读取助手正文。 [会话示例](./test-model.md)
 
 ### 把远程模型交给 SDK
 
-下面的 `remoteModels` 是应用已取得的模型列表。`loadModelConnection` 是应用在页面里实现的加载函数，SDK 在创建会话或保存模型选择时调用它。如果应用用自己的服务端管理登录，页面函数向该服务端取得 `{ baseUrl: apiUrl, apiKey, apiFormat: "openai" }`。SDK 通过 `host.getAuthorizedAgentConnection()` 提供的 `clientOptions` 把模型连接提交给当前窗口所连的 daemon。在开发窗口中，接收方是该项目的开发 daemon。 [完整调用时序](./test-model.md#页面如何把模型连接交给-daemon)
+下面的 `remoteModels` 是应用已取得的模型列表。`loadModelConnection` 是应用在页面里实现的加载函数，SDK 在创建会话或保存模型选择时调用它。如果应用用自己的服务端管理登录，页面函数向该服务端取得 `{ baseUrl: apiUrl, apiKey, apiFormat: "openai" }`。SDK 使用 `connectAgent()` 提供的 `clientOptions` 把模型连接提交给当前窗口所连的 daemon。在开发窗口中，接收方是该项目的开发 daemon。 [完整调用时序](./test-model.md#页面如何把模型连接交给-daemon)
 
 ```js
+import { connectAgent } from "@bobannomi/app-host"
 import { BobanNomiClient } from "@bobannomi/client"
 
 const providerId = "digital-employee"
@@ -83,6 +84,7 @@ const providers = [{
   connection: ({ signal }) => loadModelConnection({ signal }),
 }]
 
+const { clientOptions } = await connectAgent()
 const client = new BobanNomiClient({ ...clientOptions, providers })
 ```
 

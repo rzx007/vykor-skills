@@ -42,7 +42,6 @@ async function readTestModel(path, signal) {
 }
 
 async function providers({ signal }) {
-  if (!import.meta.env.DEV) return []
   const config = await readTestModel("/__nomi/model", signal)
   if (!config) return []
   const name = "starter-provider"
@@ -84,7 +83,7 @@ function addWorkspace({ id, displayName }) {
 }
 
 async function start() {
-  const nomi = await connectNomi({ providers, signal: page.signal })
+  const nomi = await connectNomi({ providers: import.meta.env.DEV ? providers : undefined, signal: page.signal })
   const { context, dataScopeId } = nomi
   status.textContent = `已连接 Nomi ${context.hostVersion} · Host API ${context.hostApiVersion}`
   identity.textContent = `开发项目 ID ${context.appId}\n数据 ID ${dataScopeId}`

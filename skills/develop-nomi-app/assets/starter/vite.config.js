@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url"
 import { defineConfig, loadEnv } from "vite"
 
 export default defineConfig(({ command, mode }) => {
-  if (command !== "serve") return {}
+  if (command !== "serve") return { base: "./" }
   const { NOMI_MODEL_ID: model, NOMI_MODEL_BASE_URL: baseUrl, NOMI_MODEL_API_KEY: apiKey } =
     loadEnv(mode, fileURLToPath(new URL(".", import.meta.url)), "NOMI_MODEL_")
   const ready = Boolean(model && baseUrl && apiKey)
