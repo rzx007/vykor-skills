@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "release": "skills-v23",
+  "release": "skills-v24",
   "skills": [
     {
       "name": "debugging-and-error-recovery",
@@ -87,14 +87,14 @@
     {
       "name": "develop-nomi-app",
       "displayName": "Nomi 应用开发",
-      "description": "创建 Nomi Web 应用，或将 Vue、React 和已部署网页接入桌面，附带宿主连接、Agent 会话、技能安装和联调示例。",
-      "version": "1.0.16",
+      "description": "创建 Nomi Web 应用，或将 Vue、React 和已部署网页接入桌面，附带托管服务、Agent 会话、构建校验和 ZIP 交付示例。",
+      "version": "1.0.17",
       "license": "MIT",
       "repository": "https://github.com/rzx007/vykor-skills",
-      "commit": "46ab78f89b835999bc35718dad1f821a693383dc",
+      "commit": "7853ad8281d29ea0dd118d2e7169629bfff0fd7d",
       "path": "skills/develop-nomi-app",
       "licensePath": "skills/develop-nomi-app/LICENSE",
-      "requirements": "需要启用开发者模式。Starter 使用 Node.js 24、npm、@bobannomi/app-host 和 @bobannomi/client 0.7.0。请用支持应用模型连接和会话目录的 Nomi 桌面在开发窗口验证。由应用页面安装技能 ZIP 时，桌面和 daemon 需支持 skills.install。开发窗口与安装共用含 network.connect 的清单时，需要支持该声明的 Nomi 桌面构建。"
+      "requirements": "需要启用开发者模式。Starter 使用 Node.js 24、npm，以及 @bobannomi/app-host 和 @bobannomi/client 0.8.1。使用支持 connectAgent()、应用模型连接和会话目录的 Nomi 桌面，以及支持协议 1 的 daemon。调用托管服务的业务 Authorization 时，需要支持该转发规则的桌面。由应用页面安装技能 ZIP 时，桌面和 daemon 需支持 skills.install。开发窗口与安装共用含 network.connect 的清单时，需要支持该声明的 Nomi 桌面。"
     },
     {
       "name": "create-plugin",
