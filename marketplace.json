@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "release": "skills-v25",
+  "release": "skills-v26",
   "skills": [
     {
       "name": "debugging-and-error-recovery",
@@ -100,10 +100,10 @@
       "name": "create-plugin",
       "displayName": "Nomi插件开发",
       "description": "开发、验证和打包 BobanNomi 插件，包含 Native Tools、MCP Apps、工作台槽位和可存档的浮窗示例。",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "license": "MIT",
       "repository": "https://github.com/rzx007/vykor-skills",
-      "commit": "a327a8650160bf9971f8d7eaea4ea87ce78bb493",
+      "commit": "3d0ba2d6a8eb2c7a88e3ae768b78c00513004a11",
       "path": "skills/create-plugin",
       "licensePath": "skills/create-plugin/LICENSE",
       "requirements": "生成工程使用 Node.js 24 和 npm。内联 mcpApp 示例需要支持新版槽位声明的 BobanNomi 桌面，浮窗示例需要宿主的 Plugin View 接口。"
