@@ -55,6 +55,60 @@ test('the MCP panel loads and refreshes plan and favorites as resources without 
   } finally { env.close(); }
 });
 
+test('the Native panel loads its initial data after a confirmed busy rejection', async () => {
+  let reads = 0;
+  const env = await setup({
+    ReadPlan() {
+      if (++reads === 1) throw { data: { code: 'plugin_app_busy', notAccepted: true } };
+      return { kind: 'plan', document: { id: 'trip', revision: 0, title: '首次读取成功', entries: [] } };
+    },
+  });
+  try {
+    assert.deepEqual(env.calls.map(([name]) => name), ['ReadPlan', 'ReadPlan', 'ReadFavorites']);
+    assert.equal(env.document.querySelector('#plan-title').value, '首次读取成功');
+    assert.equal(env.document.querySelector('#status').textContent, '');
+  } finally { env.close(); }
+});
+
+test('the Native panel does not retry when only the error text says busy', async () => {
+  let ready = false;
+  const env = await setup({
+    ReadPlan() {
+      if (!ready) throw new Error('plugin_app_busy');
+      return { kind: 'plan', document: { id: 'trip', revision: 0, title: '手动读取成功', entries: [] } };
+    },
+  });
+  try {
+    env.panel.hostContext({ theme: 'dark' });
+    await tick();
+    assert.deepEqual(env.calls.map(([name]) => name), ['ReadPlan']);
+    assert.equal(env.document.querySelector('#refresh-plan').disabled, false);
+    ready = true;
+    env.document.querySelector('#refresh-plan').click();
+    await tick();
+    assert.deepEqual(env.calls.map(([name]) => name), ['ReadPlan', 'ReadPlan', 'ReadFavorites']);
+    assert.equal(env.document.querySelector('#status').textContent, '');
+  } finally { env.close(); }
+});
+
+test('closing the Native panel stops a pending read retry', async () => {
+  let busy = false;
+  const env = await setup({
+    ReadPlan() {
+      if (busy) throw { data: { code: 'plugin_app_busy', notAccepted: true } };
+      return { kind: 'plan', document: { id: 'trip', revision: 0, title: '出行', entries: [] } };
+    },
+  });
+  busy = true;
+  const pending = env.panel.refresh();
+  await tick();
+  assert.match(env.document.querySelector('#status').textContent, /等待会话空闲/);
+  const count = env.calls.length;
+  env.close();
+  await pending;
+  assert.equal(env.calls.length, count);
+});
+
 test('search requires explicit place selection and renders actual seven day and hourly values', async () => {
   const env = await setup();
   assert.equal(env.document.querySelector('#forecast').hidden, true);

@@ -9,6 +9,7 @@ const weather = code => conditions.get(code) || '天气资料缺失';
 const number = (value, unit = '') => Number.isFinite(value) ? `${Math.round(value * 10) / 10}${unit}` : '—';
 const placeName = place => [place.name, place.country].filter(Boolean).join(' · ');
 const clone = value => structuredClone(value);
+const waitingForRead = '等待会话空闲后读取…';
 const validPlace = place => place && typeof place.id === 'string' && typeof place.name === 'string' && Number.isFinite(place.latitude) && Number.isFinite(place.longitude);
 const samePlace = (first, second) => first?.id === second?.id;
 const describe = value => `${value.title}\n${value.entries.map(entry => `${entry.date} · ${entry.title}${entry.place ? ` · ${placeName(entry.place)}` : ''}\n${entry.notes}`).join('\n\n')}`;
@@ -140,7 +141,18 @@ export function createPanel({ app, document, names, config, applyStyle = () => {
     entryRows.get(entry.id)?.querySelector('[data-field="title"]').focus();
   }
   async function readWeatherData(uri, tool) {
-    if (config.backend !== 'mcp') return readToolValue(await call(tool, {}));
+    if (config.backend !== 'mcp') {
+      for (let retry = 0; ; retry += 1) {
+        try { return readToolValue(await call(tool, {})); }
+        catch (error) {
+          if (!isNotAccepted(error) || error.data.code !== 'plugin_app_busy' || disposed || !visible() || admissionPaused) throw error;
+          if (retry === 10) throw new Error('会话仍在忙，请稍后点击“读取新版”。');
+          if (retry === 0) report(waitingForRead);
+          await new Promise(resolve => setTimeout(resolve, 500));
+          if (disposed || !visible() || admissionPaused) throw error;
+        }
+      }
+    }
     const result = await app.request({ method: 'resources/read', params: { uri } }, ReadResourceResultSchema);
     const resource = result.contents.find(item => item.uri === uri && item.mimeType === 'application/json');
     if (typeof resource?.text !== 'string') throw new Error('未收到可读取的数据。');
@@ -150,10 +162,21 @@ export function createPanel({ app, document, names, config, applyStyle = () => {
     if (!visible() || admissionPaused || refreshing || disposed) { refreshNeeded = true; return; }
     refreshing = true; refreshNeeded = false; controls();
     try {
-      const plan = await readWeatherData(planUri, tools.ReadPlan); coordinator.receive(plan);
-      if (visible()) { const value = await readWeatherData(favoritesUri, tools.ReadFavorites); if (value.kind === 'favorites') renderFavorites(value); }
-    } catch (error) { refreshNeeded = true; report(error.message || '读取未完成，请回到页面后点击“读取新版”。'); }
-    finally { refreshing = false; controls(); }
+      const plan = await readWeatherData(planUri, tools.ReadPlan);
+      if (disposed) return;
+      coordinator.receive(plan);
+      if (visible() && !admissionPaused) {
+        const value = await readWeatherData(favoritesUri, tools.ReadFavorites);
+        if (disposed) return;
+        if (value.kind === 'favorites') renderFavorites(value);
+      }
+      if (el('status').textContent === waitingForRead) report('');
+    } catch (error) {
+      if (disposed) return;
+      if (isNotAccepted(error) && (!visible() || admissionPaused)) refreshNeeded = true;
+      else report(error.message || '读取未完成，请点击“读取新版”。');
+    }
+    finally { refreshing = false; if (!disposed) controls(); }
   }
   function renderFavorites(value) {
     if (!Number.isSafeInteger(value.revision) || !Array.isArray(value.places) || value.places.some(place => !validPlace(place))) throw new Error('收藏结果无效。');
@@ -321,7 +344,7 @@ export function createPanel({ app, document, names, config, applyStyle = () => {
   el('search-form').addEventListener('submit', search);
   el('plan-title').addEventListener('input', () => coordinator.edit({ title: el('plan-title').value }));
   el('export-path').addEventListener('input', controls);
-  bind('refresh-plan', refresh); bind('save', () => coordinator.save()); bind('check-save', () => coordinator.check());
+  bind('refresh-plan', () => { report(''); return refresh(); }); bind('save', () => coordinator.save()); bind('check-save', () => coordinator.check());
   bind('add-entry', () => addEntry()); bind('add-weather-entry', () => addEntry(currentForecast.place, selectedDate));
   bind('refresh-weather', () => loadForecast(currentForecast.place, true)); bind('favorite-toggle', toggleFavorite); bind('compare-add', () => comparePlace(currentForecast.place));
   bind('merge', () => coordinator.merge());

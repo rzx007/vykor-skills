@@ -66,7 +66,7 @@ npm run pack
 
 1. 写 `.bobannomi-plugin/plugin.json`，声明实际存在的组件及实际需要的权限。所有组件路径留在插件目录内。准备市场分发时，在根清单补齐作者图标、用途、详细介绍和可操作的使用示例；这些展示字段不授予权限，格式见 Native Plugin 接口。
 2. 实现组件。Node 工具导出 `registerTools`，返回 `content` 内容块。明确参数、结果和错误的大小上限。UI 入口是提前构建的单文件 HTML。普通浮窗的小型状态走宿主 `view.state`。有后台时，网络、插件数据与工作区导出分别声明，后台业务数据用宿主提供的 `plugin.dataDir`，不写安装快照。
-3. 选定[工作台插件槽位](references/desktop-slots.md)后，在页面条目内声明所需交互。MCP Apps 页面在连接前注册结果和 `hostContext` 监听，按钮调用 `callServerTool` 并显示返回值。用 `updateModelContext` 加入可见条目，用 `sendMessage` 经用户确认后交给助手。 [MCP Apps 接入与验收](references/plugin-apps.md)
+3. 选定[工作台插件槽位](references/desktop-slots.md)后，在页面条目内声明所需交互。MCP Apps 页面在连接前注册结果和 `hostContext` 监听。页面连接与会话接单分别检查，先用已有结果或已授权的只读资源渲染，再调用需要会话执行的工具。初始化读取遇到会话忙碌时，按 [MCP Apps 接入与验收](references/plugin-apps.md) 处理。用 `updateModelContext` 加入可见条目，用 `sendMessage` 经用户确认后交给助手。
 4. 运行与组件对应的检查。生成工程的 `npm run validate` 在仓库外也能检查文件、清单和页面声明；有 `nomi` 时另做真实宿主校验。明确说明真实激活和桌面交互是否验证，不把构建成功当完整验收。按项目约定由用户查看样式，不主动搭建预览或截图。
 5. 给出输出目录、功能、请求的权限、实际跑过的检查和安装后的入口。安装、link、替换、发布都不是“创建插件”的默认动作。
 
