@@ -1,6 +1,8 @@
 import { createPlanCoordinator, isNotAccepted, readToolValue } from './coordinator.mjs';
 import { createPluginAppClient } from './app-client.mjs';
 import { createWeatherTools } from '../src/app-tools.mjs';
+import { favoritesUri, planUri } from '../src/identity.mjs';
+import { ReadResourceResultSchema } from '@modelcontextprotocol/sdk/types.js';
 
 const conditions = new Map([[0, '晴'], [1, '大部晴朗'], [2, '多云'], [3, '阴'], [45, '雾'], [48, '雾凇'], [51, '小毛毛雨'], [53, '毛毛雨'], [55, '强毛毛雨'], [56, '冻毛毛雨'], [57, '强冻毛毛雨'], [61, '小雨'], [63, '雨'], [65, '大雨'], [66, '冻雨'], [67, '强冻雨'], [71, '小雪'], [73, '雪'], [75, '大雪'], [77, '雪粒'], [80, '小阵雨'], [81, '阵雨'], [82, '强阵雨'], [85, '阵雪'], [86, '强阵雪'], [95, '雷雨'], [96, '雷雨伴冰雹'], [99, '强雷雨伴冰雹']]);
 const weather = code => conditions.get(code) || '天气资料缺失';
@@ -137,12 +139,19 @@ export function createPanel({ app, document, names, config, applyStyle = () => {
     coordinator.edit({ entries: [...coordinator.state.draft.entries, entry] });
     entryRows.get(entry.id)?.querySelector('[data-field="title"]').focus();
   }
+  async function readWeatherData(uri, tool) {
+    if (config.backend !== 'mcp') return readToolValue(await call(tool, {}));
+    const result = await app.request({ method: 'resources/read', params: { uri } }, ReadResourceResultSchema);
+    const resource = result.contents.find(item => item.uri === uri && item.mimeType === 'application/json');
+    if (typeof resource?.text !== 'string') throw new Error('未收到可读取的数据。');
+    return JSON.parse(resource.text);
+  }
   async function refresh() {
     if (!visible() || admissionPaused || refreshing || disposed) { refreshNeeded = true; return; }
     refreshing = true; refreshNeeded = false; controls();
     try {
-      const plan = readToolValue(await call(tools.ReadPlan, {})); coordinator.receive(plan);
-      if (visible()) { const value = readToolValue(await call(tools.ReadFavorites, {})); if (value.kind === 'favorites') renderFavorites(value); }
+      const plan = await readWeatherData(planUri, tools.ReadPlan); coordinator.receive(plan);
+      if (visible()) { const value = await readWeatherData(favoritesUri, tools.ReadFavorites); if (value.kind === 'favorites') renderFavorites(value); }
     } catch (error) { refreshNeeded = true; report(error.message || '读取未完成，请回到页面后点击“读取新版”。'); }
     finally { refreshing = false; controls(); }
   }

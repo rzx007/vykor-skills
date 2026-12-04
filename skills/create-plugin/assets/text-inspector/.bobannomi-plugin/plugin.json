@@ -24,11 +24,9 @@
         "permissions": []
       }
     ],
-    "apps": [
-      "./ui/apps.json"
-    ]
+    "desktop": "./ui/desktop.json"
   },
-  "permissions": {},
+  "permissions": { "desktop": ["render"] },
   "runtime": {
     "engine": "node",
     "isolation": "process"

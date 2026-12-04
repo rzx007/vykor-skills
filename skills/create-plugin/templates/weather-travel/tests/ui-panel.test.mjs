@@ -3,18 +3,27 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { createPanel } from '../ui/view.mjs';
+import { config, planUri } from '../src/identity.mjs';
 
 const template = await readFile(new URL('../ui/panel.template.html', import.meta.url), 'utf8');
 const city = (id, name) => ({ id, name, country: 'CN', latitude: 31, longitude: 121, timezone: 'Asia/Shanghai' });
 const shanghai = city('shanghai', '上海'), springfield = city('springfield', '同名城市');
 const forecast = place => ({ kind: 'forecast', place, timezone: place.timezone, fetchedAt: '2026-10-23T01:00:00Z', expiresAt: '2026-10-23T01:15:00Z', stale: false, source: { name: 'Open-Meteo', url: 'https://open-meteo.com/' }, current: { time: '2026-10-23T09:00', temperature: 21, weatherCode: 1, windSpeed: 7 }, days: [23,24,25,26,27,28,29].map((day, i) => ({ date: `2026-10-${day}`, min: 14 + i, max: 22 + i, rainProbability: i * 10, weatherCode: 1 })), hours: [23,24].flatMap(day => [0,6,12,18].map((hour, i) => ({ time: `2026-10-${day}T${String(hour).padStart(2,'0')}:00`, temperature: 14 + i * 2, rainProbability: i * 10, windSpeed: 7 }))) });
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
-async function setup(override = {}) {
+async function setup(override = {}, backend = 'native') {
   const dom = new JSDOM(template, { url: 'https://plugin.invalid/', pretendToBeVisual: true });
-  const calls = [], contexts = [];
+  const calls = [], contexts = [], resources = [];
   const app = {
     getHostCapabilities: () => ({ updateModelContext: {}, availableDisplayModes: ['fullscreen'] }),
     getHostContext: () => ({}),
+    async request({ method, params: { uri } }) {
+      assert.equal(method, 'resources/read');
+      resources.push(uri);
+      const value = uri === planUri
+        ? { kind: 'plan', document: { id: 'trip', revision: 0, title: '资源里的行程', entries: [] } }
+        : { kind: 'favorites', revision: 0, places: [shanghai] };
+      return { contents: [{ uri, mimeType: 'application/json', text: JSON.stringify(value) }] };
+    },
     async callServerTool({ name, arguments: input }) {
       const key = name.replace(/^test_/, ''); calls.push([key, input]);
       if (override[key]) return { structuredContent: await override[key](input) };
@@ -27,11 +36,24 @@ async function setup(override = {}) {
     async requestDisplayMode(value) { return value; },
   };
   const names = Object.fromEntries(['ReadPlan','ReadFavorites','SearchPlaces','GetForecast','SavePlanDraft','GetOperation','SetFavorite','ExportPlan'].map(key => [key, `test_${key}`]));
-  const panel = createPanel({ app, document: dom.window.document, names, config: { displayName: '天气行程', name: 'test', version: '1.0.0' }, applyStyle: () => {} });
+  const panel = createPanel({ app, document: dom.window.document, names, config: { ...config, backend }, applyStyle: () => {} });
   await panel.start();
-  return { dom, document: dom.window.document, app, panel, calls, contexts, close() { panel.dispose(); dom.window.close(); } };
+  return { dom, document: dom.window.document, app, panel, calls, contexts, resources, close() { panel.dispose(); dom.window.close(); } };
 }
 async function search(environment) { environment.document.querySelector('#city-query').value = '同名'; environment.document.querySelector('#search-form').dispatchEvent(new environment.dom.window.Event('submit', { bubbles: true, cancelable: true })); await tick(); }
+
+test('the MCP panel loads and refreshes plan and favorites as resources without invoking tools', async () => {
+  const env = await setup({}, 'mcp');
+  try {
+    const expected = [planUri, `${config.name}://favorites`];
+    assert.deepEqual(env.resources, expected);
+    assert.equal(env.document.querySelector('#plan-title').value, '资源里的行程');
+    assert.match(env.document.querySelector('#favorites').textContent, /上海/);
+    await env.panel.refresh();
+    assert.deepEqual(env.resources, [...expected, ...expected]);
+    assert.deepEqual(env.calls, []);
+  } finally { env.close(); }
+});
 
 test('search requires explicit place selection and renders actual seven day and hourly values', async () => {
   const env = await setup();

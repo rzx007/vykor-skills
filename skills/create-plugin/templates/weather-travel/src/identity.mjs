@@ -7,3 +7,4 @@ export const names = Object.fromEntries([
 ].map(key => [key, `${config.toolPrefix}${key}`]));
 export const resourceUri = `ui://${config.name}/panel`;
 export const planUri = `${config.name}://trip`;
+export const favoritesUri = `${config.name}://favorites`;
