@@ -54,7 +54,7 @@ test('stdio executable uses only explicit host bindings and returns the real sav
   const nativePeer=createService({dataDir:join(base,'data'),sessionId:'stdio-session',workspaceRoot});
   await nativePeer.invoke('SavePlanDraft',{documentId:'trip',expectedRevision:0,operationId:'native-seed',title:'Shared native trip',entries:[]});
   const client=new Client({name:'stdio-test',version:'1'});
-  const transport=new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL('../adapters/mcp/server.mjs',import.meta.url))],cwd:base,env:{...process.env,VYKOR_WEATHER_DATA_DIR:join(base,'data'),VYKOR_WEATHER_SESSION:createHash('sha256').update('stdio-session').digest('hex'),VYKOR_WEATHER_WORKSPACE:workspaceRoot},stderr:'pipe'});
+  const transport=new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL('../adapters/mcp/server.mjs',import.meta.url))],cwd:base,env:{...process.env,BOBANNOMI_WEATHER_DATA_DIR:join(base,'data'),BOBANNOMI_WEATHER_SESSION:createHash('sha256').update('stdio-session').digest('hex'),BOBANNOMI_WEATHER_WORKSPACE:workspaceRoot},stderr:'pipe'});
   t.after(async()=>{await client.close();nativePeer.close();await rm(base,{recursive:true,force:true});});
   await client.connect(transport);
   const result=await client.callTool({name:names.ReadPlan,arguments:{}});

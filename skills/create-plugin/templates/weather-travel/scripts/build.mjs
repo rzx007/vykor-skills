@@ -6,7 +6,7 @@ import { configure } from "./configure.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const config = JSON.parse(await readFile(resolve(root, "plugin.config.json"), "utf8"));
-await configure(root);
+await configure(root, { writeDesktop: false });
 await mkdir(resolve(root, "dist/ui"), { recursive: true });
 const ui = await build({ entryPoints: [resolve(root, "ui/panel.mjs")], bundle: true, write: false,
   format: "iife", platform: "browser", target: "es2022", minify: true, metafile: true });

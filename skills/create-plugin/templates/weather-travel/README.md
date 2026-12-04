@@ -18,14 +18,14 @@ npm run validate
 npm run pack
 ```
 
-`--backend native` 也可以改成 `--backend mcp`，一次只选择一种后台；省略时默认 native。`--display-name` 和 `--version` 可选，版本默认 `1.0.0`。生成器拒绝已有目录；ID 使用稳定点分名称，name 使用小写连字符。生成工程可移到本仓库之外构建，不引用 Vykor 源码或仓库工作区包。
+`--backend native` 也可以改成 `--backend mcp`，一次只选择一种后台；省略时默认 native。`--display-name` 和 `--version` 可选，版本默认 `1.0.0`。生成器拒绝已有目录；ID 使用稳定点分名称，name 使用小写连字符。生成工程可移到本仓库之外构建，不引用 BobanNomi 源码或仓库工作区包。
 
 `src/app-tools.mjs` 为页面工具声明参数和结构化结果类型，真实名称取自 `src/identity.mjs`。`ui/view.mjs` 使用 `createPluginAppClient(app)` 调用；随包的 `ui/app-client.mjs` 和 `.d.mts` 提供运行封装及类型提示，构建时正常合入离线页面。封装仍调用官方 `callServerTool`，不改变可见性检查、保存协调、错误和原操作回执处理。
 
 - `npm ci`：按锁文件安装作者的构建和测试依赖。
 - `npm run build`：将官方页面 SDK 和源码构建为 `dist/ui/panel.html`，并构建所选后台。Native 输出 `dist/native/network.mjs`、`data.mjs`、`export.mjs`；MCP 输出 `dist/server.mjs`。
 - `npm test`：检查业务与页面保存流程，天气请求使用固定响应，不代表真实联网或桌面验证。
-- `npm run validate`：独立检查工程文件、身份、清单和页面声明，不依赖本仓库或 `vk`。真实宿主静态校验另用可用的 `vk plugin validate <目录>`。
+- `npm run validate`：独立检查工程文件、身份、清单和页面声明，不依赖本仓库或 `nomi`。真实宿主静态校验另用可用的 `nomi plugin validate <目录>`。
 - `npm run pack`：生成 `dist/<name>-<version>.zip` 及 `.sha256`。ZIP 内含实际清单、页面、后台和插件内 Skill，不包含 node_modules 或用户数据。
 
 作者依赖固定为官方 `@modelcontextprotocol/ext-apps` 1.1.2、esbuild 0.25.12、JSZip 3.10.1；MCP 后台另用官方 `@modelcontextprotocol/sdk` 1.29.0，jsdom 26.1.0 只用于测试。最终用户导入构建好的 ZIP，不运行 npm；天气查询仍需要联网和对应权限。Native 使用宿主内置的 Node，已验证当前 Desktop 的 Electron 39 / Node 22.22 能保存并读取回执；MCP stdio 使用 PATH 中的 Node.js 24。
@@ -34,7 +34,9 @@ npm run pack
 
 ## 后台与身份
 
-`plugin.config.json` 保存 `id`、`name`、`displayName`、`version`、`toolPrefix`、`backend`。`src/identity.mjs` 从这里生成全局工具名、`ui://<name>/panel` 页面 URI 与 `<name>://trip` 文档 URI。创建时同步清单、页面声明、包名与锁文件版本；工具前缀和 MCP 服务名包含插件 ID 的短摘要，并检查宿主加前缀后的完整工具名不超过 64 字符。插件内 Skill 的本名是 `weather`，宿主入口为 `<name>:weather`；Skill 根据所选插件解析工具名称。
+`plugin.config.json` 保存插件身份、工具前缀和后台类型。创建时同步清单、页面声明、包名与锁文件版本。工具前缀和 MCP 服务名包含插件 ID 的短摘要。插件内 Skill 的本名是 `weather`，宿主入口为 `<name>:weather`。
+
+`ui/desktop.json` 的 `tools.panel` 放着完整的天气页面条目。Native 工程在条目内声明离线 HTML、工具和 `showResult`，MCP 工程引用服务和其发布的 `ui://<name>/panel` 资源。把条目移到 `conversation.view` 就会在会话标签打开，页面 ID 和工具引用照用。重新构建会读取当前项目的槽位声明，打包时将它与已构建页面一起放进 ZIP。
 
 业务工具 key 如下，实际名称是 `toolPrefix` 加 key：
 
@@ -52,13 +54,15 @@ npm run pack
 
 Native 不启动额外 MCP 进程，分开的入口分别声明网络、插件数据和工作区导出权限。它从宿主调用上下文读取 `plugin.dataDir`、`sessionId` 和工作区 `cwd`。`plugin.root` 仅用于读取安装资源，不用于持久数据。
 
-MCP 通过 stdio 运行官方 SDK 服务。配置的 `cwd` 使用完整值 `${VYKOR_PLUGIN_ROOT}`，以下环境变量也必须由宿主绑定完整值：
+MCP 页面打开或刷新时直接读取行程和收藏资源。Native 页面和模型继续通过 `ReadPlan`、`ReadFavorites` 读取这两份数据。
+
+MCP 通过 stdio 运行官方 SDK 服务。配置的 `cwd` 使用完整值 `${BOBANNOMI_PLUGIN_ROOT}`，以下环境变量也必须由宿主绑定完整值：
 
 | 进程变量 | 配置值 |
 | --- | --- |
-| `VYKOR_WEATHER_DATA_DIR` | `${VYKOR_PLUGIN_DATA_DIR}` |
-| `VYKOR_WEATHER_SESSION` | `${VYKOR_SESSION_ID}` |
-| `VYKOR_WEATHER_WORKSPACE` | `${VYKOR_WORKSPACE_ROOT}` |
+| `BOBANNOMI_WEATHER_DATA_DIR` | `${BOBANNOMI_PLUGIN_DATA_DIR}` |
+| `BOBANNOMI_WEATHER_SESSION` | `${BOBANNOMI_SESSION_ID}` |
+| `BOBANNOMI_WEATHER_WORKSPACE` | `${BOBANNOMI_WORKSPACE_ROOT}` |
 
 缺失或尚未解析的变量会使服务停止启动，不退回 cwd、临时目录或共享默认会话。工具输入不接受这些值，也不接受后台地址。更换 Native/MCP 时保持同一业务契约，但不会同时激活两套后台。
 
@@ -82,4 +86,4 @@ MCP 通过 stdio 运行官方 SDK 服务。配置的 `cwd` 使用完整值 `${VY
 
 模型修改前先 `ReadPlan`，保留原条目 ID，使用读取到的 revision 提交明确操作。导出时传入当前 revision、用户指定的工作区内路径与格式，`overwrite` 默认为 `false`；只有用户明确选择覆盖才传 `true`，仍走普通权限确认。越界路径与符号链接始终拒绝。普通保存不会自动导出。引用选区只向当前聊天提供用户选择的内容，不代表已授权改写文档或导出。
 
-页面使用官方 `App`，只声明 `fullscreen`，在会话右侧打开。它沿用宿主主题，保留键盘操作与减少动态效果支持；页面本身没有 Node、文件或直接网络权限，所有业务通过所选后台工具完成。
+页面使用官方 `App`，声明 `fullscreen` 模式并按 `ui/desktop.json` 的槽位打开。它沿用宿主主题，保留键盘操作和减少动态效果支持。天气查询、保存和工作区导出通过所选后台工具完成。

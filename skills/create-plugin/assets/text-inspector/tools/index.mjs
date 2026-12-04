@@ -28,7 +28,7 @@ function proposal(text) {
   return { appData: { text, ...check(text) } };
 }
 const textSchema = { type: "string", maxLength: 100000 };
-/** @type {import('@vykor/plugins/sdk').NativeToolRegister} */
+/** @type {import('@bobannomi/plugins/sdk').NativeToolRegister} */
 export const registerTools = () => [{
   name: textInspectorTools.check.name,
   description: "检查传入文本的行首制表符和行尾空白，返回行号与问题代码；较短文本也提供交互预览。",

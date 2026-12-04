@@ -1,23 +1,23 @@
 /* Inline this optional stylesheet into the plugin's standalone HTML at build time. */
 :root {
-  --ohs-background: var(--color-background-primary, Canvas);
-  --ohs-foreground: var(--color-text-primary, CanvasText);
-  --ohs-muted-foreground: var(--color-text-secondary, GrayText);
-  --ohs-border: var(--color-border-primary, GrayText);
-  --ohs-primary: var(--color-background-inverse, ButtonText);
-  --ohs-primary-foreground: var(--color-text-inverse, ButtonFace);
-  --ohs-accent: var(--color-background-secondary, ButtonFace);
-  --ohs-destructive: var(--color-text-danger, CanvasText);
-  --ohs-font-family: var(--font-sans, system-ui);
-  --ohs-font-size: var(--font-text-md-size, 14px);
-  --ohs-color-scheme: light;
-  --ohs-motion-duration: 150ms;
+  --bobannomi-background: var(--color-background-primary, Canvas);
+  --bobannomi-foreground: var(--color-text-primary, CanvasText);
+  --bobannomi-muted-foreground: var(--color-text-secondary, GrayText);
+  --bobannomi-border: var(--color-border-primary, GrayText);
+  --bobannomi-primary: var(--color-background-inverse, ButtonText);
+  --bobannomi-primary-foreground: var(--color-text-inverse, ButtonFace);
+  --bobannomi-accent: var(--color-background-secondary, ButtonFace);
+  --bobannomi-destructive: var(--color-text-danger, CanvasText);
+  --bobannomi-font-family: var(--font-sans, system-ui);
+  --bobannomi-font-size: var(--font-text-md-size, 14px);
+  --bobannomi-color-scheme: light;
+  --bobannomi-motion-duration: 150ms;
 
-  font-family: var(--ohs-font-family), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: var(--ohs-font-size);
-  color: var(--ohs-foreground);
-  background: var(--ohs-background);
-  color-scheme: var(--ohs-color-scheme);
+  font-family: var(--bobannomi-font-family), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: var(--bobannomi-font-size);
+  color: var(--bobannomi-foreground);
+  background: var(--bobannomi-background);
+  color-scheme: var(--bobannomi-color-scheme);
   line-height: 1.5;
 }
 
@@ -33,20 +33,20 @@ body {
 [hidden] { display: none !important; }
 h1 { font-size: 20px; font-weight: 600; }
 label { display: block; margin-bottom: 6px; }
-.muted, #status { color: var(--ohs-muted-foreground); font-size: 13px; }
+.muted, #status { color: var(--bobannomi-muted-foreground); font-size: 13px; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 10px 12px; }
 textarea { display: block; width: 100%; min-height: 80px; resize: vertical; line-height: 1.6; }
 #preview { min-height: 200px; tab-size: 2; }
 #findings { margin: 0 0 12px; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
-#findings li { border-bottom: 1px solid var(--ohs-border); }
+#findings li { border-bottom: 1px solid var(--bobannomi-border); }
 #findings label { display: flex; align-items: start; gap: 8px; margin: 0; min-height: 40px; padding: 8px 0; cursor: pointer; }
-#findings input { margin-top: 4px; accent-color: var(--ohs-primary); }
+#findings input { margin-top: 4px; accent-color: var(--bobannomi-primary); }
 #selection-count { font-size: 12px; }
 #empty-state { font-size: 13px; }
 #status { min-height: 21px; overflow-wrap: anywhere; }
-summary { width: fit-content; cursor: pointer; color: var(--ohs-muted-foreground); font-size: 13px; padding-block: 6px; }
+summary { width: fit-content; cursor: pointer; color: var(--bobannomi-muted-foreground); font-size: 13px; padding-block: 6px; }
 details p { margin-block: 6px 10px; }
-footer { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ohs-border); }
+footer { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--bobannomi-border); }
 
 h1,
 h2,
@@ -67,29 +67,29 @@ button,
 input,
 select,
 textarea {
-  border: 1px solid var(--ohs-border);
+  border: 1px solid var(--bobannomi-border);
   border-radius: 8px;
-  background: var(--ohs-background);
+  background: var(--bobannomi-background);
   padding: 8px 12px;
-  transition: background-color var(--ohs-motion-duration), border-color var(--ohs-motion-duration);
+  transition: background-color var(--bobannomi-motion-duration), border-color var(--bobannomi-motion-duration);
 }
 
 button {
   cursor: pointer;
   border-radius: 999px;
   background: transparent;
-  color: var(--ohs-foreground);
+  color: var(--bobannomi-foreground);
   min-height: 32px;
 }
 
 button.primary {
-  background: var(--ohs-primary);
-  color: var(--ohs-primary-foreground);
+  background: var(--bobannomi-primary);
+  color: var(--bobannomi-primary-foreground);
 }
 
 button:hover:not(:disabled) {
-  background: var(--ohs-accent);
-  color: var(--ohs-foreground);
+  background: var(--bobannomi-accent);
+  color: var(--bobannomi-foreground);
 }
 
 button:disabled {
@@ -98,17 +98,17 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ohs-primary);
+  outline: 2px solid var(--bobannomi-primary);
   outline-offset: 2px;
 }
 
 small {
-  color: var(--ohs-muted-foreground);
+  color: var(--bobannomi-muted-foreground);
 }
 
 hr {
   border: 0;
-  border-top: 1px solid var(--ohs-border);
+  border-top: 1px solid var(--bobannomi-border);
   margin: 16px 0;
 }
 
@@ -122,5 +122,5 @@ hr {
     scroll-behavior: auto !important;
   }
 }
-:root[data-theme="dark"] { --ohs-color-scheme: dark; }
-@media (prefers-reduced-motion: reduce) { :root { --ohs-motion-duration: 0ms; } }
+:root[data-theme="dark"] { --bobannomi-color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { :root { --bobannomi-motion-duration: 0ms; } }

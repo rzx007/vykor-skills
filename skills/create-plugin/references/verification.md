@@ -3,12 +3,12 @@
 ## 分开说明验证到哪一步
 
 1. 独立构建：在生成工程目录使用 Node.js 24 执行 `npm ci`、`npm run build`。入口、页面和依赖必须在本仓库之外也能构建，不能通过工作区依赖或仓库私有 import 才运行。
-2. 文件与清单：运行生成工程的 `npm run validate`，检查实际文件、身份、根清单和页面声明；它不依赖 `vk`。有可用 CLI 时再运行 `vk plugin validate <目录>`，记录真实宿主校验结果。两者均不等于执行工具或前端。
+2. 文件与清单：运行生成工程的 `npm run validate`，检查实际文件、身份、根清单和页面声明；它不依赖 `nomi`。有可用 CLI 时再运行 `nomi plugin validate <目录>`，记录真实宿主校验结果。两者均不等于执行工具或前端。
 3. 业务逻辑：运行 `npm test`，用固定的天气响应检查来源、过期状态、城市和日期边界，用临时数据目录检查保存、重复操作、冲突、会话隔离与导出路径。MCP 还要实际启动 stdio 服务并发现/调用工具；import 成功不代替业务验证。
 4. 分发产物：运行 `npm run pack`，检查生成的 ZIP 只包含一个根清单、构建入口与 HTML，名称与版本对应，没有 node_modules、仓库依赖、凭据或用户数据。
 5. 宿主激活与交互：仅在用户要求安装或 link 后检查 Tool Host、MCP 连接、组件诊断、真实确认/取消、保存回执和会话切换。代码检查、jsdom 测试、构建成功均不能称为浏览器或桌面验证。按本项目约定由用户查看样式，不主动搭建预览或截图。
 
-只安装 Desktop 的用户不一定有 `vk`。先检测命令是否存在，不要求为了通过一句检查而安装不明 CLI。没有 CLI 时仍完成工程自带校验，并报告未完成静态宿主校验；用户可在插件页导入并查看详情。没有模型或可运行客户端时，不声称完成对应验收。
+只安装 Desktop 的用户不一定有 `nomi`。先检测命令是否存在，不要求为了通过一句检查而安装不明 CLI。没有 CLI 时仍完成工程自带校验，并报告未完成静态宿主校验；用户可在插件页导入并查看详情。没有模型或可运行客户端时，不声称完成对应验收。
 
 纯逻辑工具可用 Node 的 `node:assert/strict` 直接测试 `registerTools()` 返回的 invoke；有外部访问和副作用的工具用隔离输入，不在测试里连接生产服务。真实 Tool Host 的权限、超时与取消仍需宿主验证。
 
@@ -17,17 +17,26 @@
 ## 安装仅在用户要求时执行
 
 ```sh
-vk plugin validate ./my-plugin
-vk plugin link ./my-plugin --approve ui:render --approve ui:invoke-own-tools
-vk plugin list --verbose
-vk plugin details example.my-plugin
+nomi plugin validate ./my-plugin
+nomi plugin link ./my-plugin --approve desktop:render --approve ui:render --approve ui:invoke-own-tools
+nomi plugin list --verbose
+nomi plugin details example.my-plugin
 ```
 
-上述批准项只适用于带 UI 的无其他权限插件。天气工程还声明插件数据、固定域名网络与工作区导出权限，必须按真实安装预览逐项批准，不能照抄这条最小命令。Skill-only 插件不应照抄 UI 权限。不要绕过权限确认；创建工程本身不包含安装、更新、替换或发布。
+上述批准项用于声明 MCP Apps 槽位的插件。普通工作台侧栏页面使用 `--approve desktop:render`。天气工程还申请插件数据、固定域名网络和工作区导出权限，按实际安装预览批准。
 
 link 用于开发，源目录改动后在没有运行任务的会话使用 `/reload-plugins`。它关闭当前 cwd 的旧 Runtime，后续使用重新加载，不是热更新；ID、版本或权限变化要重新 link 并确认。
 
-正式安装用 `vk plugin install-local <目录>`；Desktop 也支持本地 `.zip`、`.tar`、`.tar.gz`、`.tgz` 或 Git URL/ref 导入。安装后的内容是快照，改源目录不会改变已安装版本。重新导入同一 ID 是更新/修复，新权限要确认，通常从下一次对话生效。
+正式安装用 `nomi plugin install-local <目录>`。Desktop 也支持导入本地 `.zip`、`.tar`、`.tar.gz`、`.tgz` 或 Git URL/ref。安装后的内容是快照，改源目录不会改变已安装版本。重新导入同一 ID 可更新或修复。含可选工作台权限时，重新确认本次实际批准的选项。新增的必需权限也要确认，插件变更通常从下一次对话生效。
+
+## 工作台槽位验收
+
+1. 构建离线 HTML 并将插件许可证放到工程根目录的 `LICENSE`，与根清单中填写的 `license` 保持一致。[最小侧栏页面](desktop-slots.md#最小侧栏页面)可在工程根目录运行 `tar -czf ../my-workbench.tgz .bobannomi-plugin ui LICENSE`。检查包内有唯一根清单、槽位清单和声明的离线资源。解包后对插件目录运行 `nomi plugin validate <目录>`，随后在工作台核对诊断和实际入口。
+2. 用户要求安装验收时，用支持槽位的 BobanNomi 工作台从「插件 → 添加扩展 → 导入插件包」导入已构建的归档。使用源码联调环境时，先在宿主仓库运行 `pnpm dev:apps`。若用 CLI 操作同一实例，在 `plugin` 前传 `--data-root <启动时显示的绝对路径>`。批准桌面渲染，逐一打开已声明的入口并确认隔离页面能连接。
+3. 只批准渲染时，页面仍能打开，依赖未批准权限的操作应不可用。重新导入归档，逐项批准测试所需的权限。请求追加草稿时，先取消并核对草稿，再确认并核对原草稿只追加一次、消息尚未发送。等待确认时切换会话，检查之后的确认结果无法修改原会话或新会话的草稿。
+4. 视声明的槽位验证生命周期。切换右侧工具标签应保留同会话页面状态。停用、卸载或导入减少权限的新版本时，原页面和未完成请求应失效。有外观预设时，应用后重启确认选择恢复，含动效时再测试减少动态效果。纸鹤任务助手自带减少权限的升级包构建选项。
+
+验收可存档的浮窗时，先打开实际安装的入口，确认 `connectDesktopHost()` 和第一次 `state.read()` 都已返回，页面在约 16 秒的宿主握手等待期之后仍可操作。写入一个可辨认的测试进度，等到保存回执，再重新加载、关闭重开和重启桌面，逐次核对读回同一进度。用同一私有测试数据目录和同一份安装包，保留插件 ID、页面 ID 与权限。报告时写明完成了哪些桌面步骤，以及普通浏览器、模拟存储和打包分别验证了什么。 [最小浮窗](desktop-slots.md#可存档的全局浮窗)
 
 ## 打包
 
@@ -39,7 +48,7 @@ npm run validate
 npm run pack
 ```
 
-包里必须只有一个 `.vykor-plugin/plugin.json`，位于根目录或唯一一层包装目录。包含已生成的 `dist/ui/panel.html`、所选后台入口和插件内 Skill，不能依赖接收者安装 node_modules 后才生成文件。Native 入口构建在 `dist/native/`，MCP 入口为 `dist/server.mjs`；不要同时打入两个可激活后台。默认脚本输出 `dist/<name>-<version>.zip` 与相邻的 `.sha256`。
+包里必须只有一个 `.bobannomi-plugin/plugin.json`，位于根目录或唯一一层包装目录。把清单引用的构建产物一同打包。默认天气工程包含已生成的 `dist/ui/panel.html`、所选后台入口和插件内 Skill。它的 Native 入口构建在 `dist/native/`，MCP 入口为 `dist/server.mjs`，两者只打包所选的一种。默认脚本输出 `dist/<name>-<version>.zip` 与相邻的 `.sha256`。
 
 非默认工程需要手工压缩时，以插件目录名 `my-plugin` 为例，在其父目录执行：
 
@@ -47,7 +56,7 @@ npm run pack
 tar -czf my-plugin.tgz my-plugin
 ```
 
-使用 ZIP 时确认压缩工具保留 `.vykor-plugin/`；一些工具会跳过隐藏文件。排除 node_modules、凭据、日志、SQLite 数据库、缓存、回执、临时测试数据和符号链接；依赖应在作者侧构建到运行文件里。源工程可以保留 package.json 和锁文件用于作者复现，安装包运行不依赖它们。
+使用 ZIP 时确认压缩工具保留 `.bobannomi-plugin/`；一些工具会跳过隐藏文件。排除 node_modules、凭据、日志、SQLite 数据库、缓存、回执、临时测试数据和符号链接；依赖应在作者侧构建到运行文件里。源工程可以保留 package.json 和锁文件用于作者复现，安装包运行不依赖它们。
 
 ## 发布到插件市场
 
@@ -55,13 +64,12 @@ tar -czf my-plugin.tgz my-plugin
 
 先按源码归属选择贡献方式：
 
-- 官方 Excalidraw、研究与写作、办公文档：在 [vykor-plugins 的 plugins 目录](https://github.com/rzx007/vykor-plugins/tree/main/plugins)维护代码、测试、包版本、锁文件和许可证，向市场仓库提交 PR。构建清单使用 `localPath`（如 `plugins/excalidraw`）；正式产物的来源提交取市场 CI 实际 checkout 的完整 SHA，不手填旧的 Vykor 源码提交。
+- 官方插件：按 [官方市场清单](https://github.com/BbNomi/nomi-plugins/blob/main/marketplace.json) 中的 `localPath`（如 `plugins/excalidraw`、`plugins/github`）修改代码、测试、包版本、锁文件和许可证，向市场仓库提交 PR。正式产物的来源提交取市场 CI 实际检出的完整 SHA。会话轨迹的源码位于 BobanNomi 宿主仓库。发布时从宿主仓库根目录运行 `node plugins/session-trajectory/build.mjs`，将离线 HTML、槽位声明、根清单及许可证同步到市场仓库的 `plugins/session-trajectory/`。
 - 第三方插件：源码继续放在独立仓库，可安装工程必须位于仓库内真实子目录，例如 `plugins/my-plugin`。先在自己的仓库提交推送，通过市场 PR 录入 `source.repository`、完整 40 位 `source.commit` 与实际子目录 `source.path`；升级也通过 PR 更新固定提交。构建必须干净检出并核对这个提交，不能用 branch、tag 或 `main` 代替。
-- Vykor 宿主：只维护协议、SDK、本 Skill、天气模板和示例；不要将正式或第三方插件源码复制到宿主作为发布源。
 
-`source.path` 必须指向固定提交内的真实子目录，使用正斜杠。不接受仓库根 `.`、空路径或空段、`.`/`..` 段、冒号、反斜杠及逃出仓库的路径。已发布宿主会在检查最低版本要求前解析来源路径，不能靠提高 `requires.host` 绕过这条规则，否则会使整个目录无法读取。[GitHub 插件](https://github.com/rzx007/vykor-plugin-github/tree/main/plugins/github)在独立仓库的 `plugins/github` 提供可安装工程，市场按固定提交收录；不放宽宿主路径校验，也不把源码复制到市场。
+`source.path` 必须指向固定提交内的真实子目录，使用正斜杠。路径排除仓库根 `.`、空路径或空段、`.`/`..` 段、冒号、反斜杠及逃出仓库的路径。宿主先校验整份索引的路径，再检查最低版本要求。槽位是否可用，通过在目标桌面安装并打开入口来验收。
 
-本地官方源码含未提交改动时，构建结果只能标为预览；发布流程必须拒绝预览包。不能因为已经生成 ZIP 就补写某个远端提交，声称它对应本地内容。正式发布从市场 CI 实际检出的提交生成离线包和公开索引，不提交依赖、临时检出目录或用户数据。维护命令、上传和部署流程以[市场贡献说明](https://github.com/rzx007/vykor-plugins/blob/main/CONTRIBUTING.md)为准。
+提交 PR 前，在市场仓库运行 `npm test`、`npm run build` 和 `npm run verify`，核对生成的索引和权限。含未提交改动的本地构建只用于预览。合并后从市场 CI 实际检出的提交生成离线包，发布版本后部署索引。发布检查、上传和部署流程见[市场贡献说明](https://github.com/BbNomi/nomi-plugins/blob/main/CONTRIBUTING.md)。
 
 已发布版本的包内容不可覆盖；即使只改图标、简介、示例或许可证，也递增稳定版本，并同步 manifest、package.json 和锁文件中的包版本。保持已有 ID、name 和实际权限声明。
 
@@ -74,9 +82,12 @@ tar -czf my-plugin.tgz my-plugin
 | 导入失败 | 包内唯一 manifest、路径、大小、快照诊断 |
 | 等待生效 | 新建对话；或在无任务时重新加载插件 |
 | 缺少权限 | 重新导入并确认新增权限，不修改批准记录 |
-| 工具不可用 | entry 路径、Node 24、运行期 import、local 环境、Tool Host 或 MCP 连接详情 |
+| 工具不可用 | entry 路径、Node 版本、运行期 import、local 环境、Tool Host 或 MCP 连接详情 |
 | MCP 启动失败 | 已构建的 dist/server.mjs、宿主绑定的 dataDir/session/workspace 完整值、stderr 诊断 |
-| 有文字没有 UI | Native metadata.appData 或 MCP structuredContent、apps.json 工具映射、UI 授权、客户端/后台能力、数据大小 |
+| 有文字没有 UI | Native `metadata.appData` 和 `mcpApp.tools[].showResult`，或 MCP `structuredContent` 和 `_meta.ui.resourceUri`，以及 UI 授权、客户端和数据大小 |
+| 工作台槽位没有出现 | 目标客户端支持、`desktop:render`、对应位置、清单路径、离线资源和插件诊断 |
+| 浮窗短暂出现后提示无法连接 | 核对安装包里的 HTML 是否内联并实际执行 SDK，启动时是否调用一次 `connectDesktopHost()`，以及最早的脚本或宿主错误 |
+| 浮窗能打开但存档失败 | 在原安装和数据目录中核对 `host.describe()` 的状态读写方法、实际回包、JSON 大小和读回结果，保留已有进度 |
 | UI 操作失败 | 实际注册工具名、真实 inputSchema、当前 availability/controlRevision、会话忙状态 |
 | 保存冲突或结果未知 | 保留本地草稿，读取最新 revision 或原 operationId 的回执，不重放写入 |
 

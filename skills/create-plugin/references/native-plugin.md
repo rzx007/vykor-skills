@@ -2,7 +2,7 @@
 
 ## manifest 与目录
 
-唯一入口是插件根目录下的 `.vykor-plugin/plugin.json`。以下为可用的 Skill-only 插件：
+唯一入口是插件根目录下的 `.bobannomi-plugin/plugin.json`。以下为可用的 Skill-only 插件：
 
 ```json
 {
@@ -24,17 +24,30 @@ ID 使用稳定的点分名称，name 使用小写连字符名称。组件路径
 | Hook | `"hooks": ["./hooks/hooks.json"]` | Native 事件名与执行配置 |
 | MCP | `"mcpServers": ["./mcp/servers.json"]` | `servers` 对象 |
 | Node 工具 | `"tools": [{"entry":"./tools/index.mjs","runtime":"node","permissions":[]}]` | 导出 `registerTools` |
-| 交互 UI | `"apps": ["./ui/apps.json"]` | UI 定义，见 [插件 UI](plugin-apps.md) |
+| 工具结果页 | `"desktop": "./ui/desktop.json"` | 在会话标签或右侧标签中声明 `mcpApp`，见 [MCP Apps](plugin-apps.md) |
+| 工作台固定页面、按钮和外观 | `"desktop": "./desktop.json"` | [工作台插件槽位](#工作台插件槽位) |
 
 有 Node 工具时，可同时声明 `"runtime":{"engine":"node","isolation":"process"}`。不要把 schema 中的预留组件或其他产品的插件格式当作已开放能力。
 
-Native 根 manifest 保持 schemaVersion 1；apps.json 使用 schemaVersion 1，Native Tool 通过 metadata.appData 提供页面数据。页面使用官方 MCP Apps API，具体接口见 [插件 UI](plugin-apps.md)。
+Native 根清单和 `desktop.json` 都使用 `schemaVersion: 1`。Native Tool 通过 `metadata.appData` 提供 MCP Apps 的页面数据，具体接口见 [MCP Apps](plugin-apps.md)。
 
-默认完整工程由 `../scripts/create-plugin.mjs` 生成，源码在 `../templates/weather-travel/`。根 `plugin.config.json` 包含 `id`、`name`、`displayName`、`version`、`toolPrefix`、`backend`；`src/identity.mjs` 据此导出实际工具名称、`ui://<name>/panel` 和 `<name>://trip`。工具名称都由 `toolPrefix` 加业务 key 组成，清单、页面、后台与 Skill 使用同一身份来源。初始化新产品时运行生成器，避免只改展示名却继续注册旧工具。
+默认完整工程由 `../scripts/create-plugin.mjs` 生成，源码在 `../templates/weather-travel/`。根 `plugin.config.json` 提供插件身份、工具前缀和后台类型，`src/identity.mjs` 据此导出实际工具名称、MCP 服务发布的 `ui://<name>/panel` 和 `<name>://trip`。Native 页面资源地址由宿主从插件 ID 和槽位 ID 生成。初始化新产品时运行生成器，保证引用的是同一套工具名。
+
+## 工作台插件槽位
+
+在 `.bobannomi-plugin/plugin.json` 用 `"components": { "desktop": "./desktop.json" }` 引用位置清单。位置清单使用 `schemaVersion: 1`，在 `slots` 下选择实际需要的位置，例如 `main.page`、`tools.panel` 或 `shell.floating`。按钮由工作台渲染，`targetId` 指向同插件的页面。
+
+在根清单 `permissions.desktop` 声明必需的 `render` 和页面实际需要的动作。用户可分别批准 `session.readSummary`、`session.readContent`、`navigation.revealMessage` 和 `composer.insert`。定位消息还需要读取消息内容。逐项授权需要支持 `features.builtinWorkbench >= 15` 的后台，升级含可选权限的插件时重新确认本次授权。
+
+页面从 `@bobannomi/plugin-view` 导入 `connectDesktopHost()`。用 `const view = await connectDesktopHost()` 建立连接，再调用 `view.host.describe()` 查看当前页面获准的动作。把 SDK 和页面依赖打进一个离线 HTML，在实际工作台测试安装、撤权和切换会话。请求追加草稿时，工作台展示原文并请用户确认，确认后保留原草稿并追加文本。
+
+用与目标桌面配套的 BobanNomi 源码。在仓库根安装依赖后运行 `pnpm -C packages/plugin-view pack`，再进入插件工程，用 `npm install --save-exact` 安装输出的 `.tgz` 文件。现有 SDK 发布命令覆盖 Client 和 AppHost。
+
+从配套源码的仓库根目录运行 `node examples/plugins/workbench-slots/build.mjs` 构建纸鹤任务助手，加 `--reduced` 可构建减少权限申请的升级包。示例把会话速览、任务模板和发送前检查接到输入框的三个位置。安装步骤见仓库中的 `examples/plugins/workbench-slots/README.md`，位置与清单字段见 `docs/native-plugin-authoring.md` 的「工作台插件槽位」，接口见 `packages/plugin-view/README.md`。
 
 ## 市场图标与使用示例
 
-在根 manifest 补充以下可选字段，市场与已安装详情共用这些信息；不是在 apps.json 或市场清单另维护一份：
+在根 manifest 补充以下可选字段，市场与已安装详情共用这些信息：
 
 ```json
 {
@@ -158,7 +171,7 @@ MCP 文件示例：
 
 使用前必须替换成用户选择的真实服务。stdio 使用 `command` 和可选 `args`、`env`、`cwd`，http/sse 使用 `url`。宿主不会自动下载依赖、认证服务或给名称加前缀。静态加载成功不代表连接和工具发现成功。
 
-安装插件的 stdio 配置支持以下**完整值**绑定；它不是任意字符串插值，`prefix-${VYKOR_PLUGIN_ROOT}` 等拼接不会展开：
+安装插件的 stdio 配置支持以下**完整值**绑定；它不是任意字符串插值，`prefix-${BOBANNOMI_PLUGIN_ROOT}` 等拼接不会展开：
 
 ```json
 {
@@ -166,12 +179,12 @@ MCP 文件示例：
     "my-weather": {
       "type": "stdio",
       "command": "node",
-      "cwd": "${VYKOR_PLUGIN_ROOT}",
+      "cwd": "${BOBANNOMI_PLUGIN_ROOT}",
       "args": ["dist/server.mjs"],
       "env": {
-        "VYKOR_WEATHER_DATA_DIR": "${VYKOR_PLUGIN_DATA_DIR}",
-        "VYKOR_WEATHER_SESSION": "${VYKOR_SESSION_ID}",
-        "VYKOR_WEATHER_WORKSPACE": "${VYKOR_WORKSPACE_ROOT}"
+        "BOBANNOMI_WEATHER_DATA_DIR": "${BOBANNOMI_PLUGIN_DATA_DIR}",
+        "BOBANNOMI_WEATHER_SESSION": "${BOBANNOMI_SESSION_ID}",
+        "BOBANNOMI_WEATHER_WORKSPACE": "${BOBANNOMI_WORKSPACE_ROOT}"
       }
     }
   }

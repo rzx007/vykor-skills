@@ -5,15 +5,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createService } from '../../src/service.mjs';
-import { config, names, resourceUri, planUri } from '../../src/identity.mjs';
+import { config, names, resourceUri, planUri, favoritesUri } from '../../src/identity.mjs';
 import { definitions, toolError } from '../../src/tools.mjs';
 import { MAX_DATA_BYTES } from '../../src/validation.mjs';
 
-const favoritesUri = `${config.name}://favorites`;
 function findPluginRoot() {
   let candidate = dirname(fileURLToPath(import.meta.url));
   while (true) {
-    if (existsSync(resolve(candidate, '.vykor-plugin', 'plugin.json')) || existsSync(resolve(candidate, 'plugin.config.json'))) return candidate;
+    if (existsSync(resolve(candidate, '.bobannomi-plugin', 'plugin.json')) || existsSync(resolve(candidate, 'plugin.config.json'))) return candidate;
     const parent = dirname(candidate); if (parent === candidate) throw new Error('Could not locate the installed plugin root'); candidate = parent;
   }
 }
@@ -22,10 +21,10 @@ function mcpError(error) { const result = toolError(error); return { ...mcpResul
 
 export function createServer(options = {}) {
   const service = createService({
-    dataDir: options.dataDir ?? process.env.VYKOR_WEATHER_DATA_DIR,
+    dataDir: options.dataDir ?? process.env.BOBANNOMI_WEATHER_DATA_DIR,
     sessionId: options.sessionId,
-    sessionKey: options.sessionKey ?? (options.sessionId === undefined ? process.env.VYKOR_WEATHER_SESSION : undefined),
-    workspaceRoot: options.workspaceRoot ?? process.env.VYKOR_WEATHER_WORKSPACE,
+    sessionKey: options.sessionKey ?? (options.sessionId === undefined ? process.env.BOBANNOMI_WEATHER_SESSION : undefined),
+    workspaceRoot: options.workspaceRoot ?? process.env.BOBANNOMI_WEATHER_WORKSPACE,
     fetchImpl: options.fetchImpl, now: options.now,
   });
   const root = options.rootPath ?? findPluginRoot();
