@@ -88,7 +88,20 @@ await writeFile("ui/workbench.html", `<!doctype html>
 </html>`);
 ```
 
-运行 `node build-page.mjs` 后，按[验证与交付](verification.md#工作台槽位验收)检查清单、产物和安装。工作台用沙箱 iframe 加载 HTML。使用 React 时也把 React 和 React DOM 一起打进 HTML。将 CSS、依赖和页面图片内联。槽位中另行声明的预览图和品牌图按清单路径随包交付。
+运行 `node build-page.mjs` 后，按[验证与交付](verification.md#工作台槽位验收)检查清单、产物和安装。工作台用沙箱 iframe 加载这个离线 HTML。使用 React 时也把 React 和 React DOM 一起打进 HTML。将 CSS、依赖和页面图片内联。槽位中另行声明的预览图和品牌图按清单路径随包交付。
+
+## 在系统浏览器打开链接
+
+在侧栏页面的 `main.page` 条目中声明目标来源和桌面操作。
+
+```json
+{
+  "network": { "allowedOrigins": ["https://records.example.com"] },
+  "desktopActions": ["links.openExternal"]
+}
+```
+
+用户批准后，从按钮的点击回调调用 `await view.links.openExternal({ url: "https://records.example.com/record/42" })`。链接须使用 HTTPS，来源包含端口并与批准记录一致，且不能带用户名或密码。可以保留查询参数和 URL 片段。用 `view.host.describe()` 的 `methods` 检查宿主是否提供 `links.openExternal`，并在调用失败时向用户展示错误。
 
 ## 可存档的全局浮窗
 
@@ -160,6 +173,11 @@ start().catch(error => { status.textContent = `浮窗初始化失败。${error.m
 | `shell.floating` | 已安装插件详情中的工作台浮窗。需要随会话切换时声明 `followSession: true`。 |
 | `appearance.theme`、`start.visual`、`shell.brand` | 「设置 → 外观」里的主题、起始页造型和应用内品牌。 |
 
+会话应用可在 `conversation.view` 的 MCP Apps 条目声明
+`"navigation": { "position": "sidebar", "icon": "panels-top-left" }`。
+工作台将入口放在左侧应用导航，点击后打开该应用的专用会话。普通会话
+不显示该应用的标签。需要会话顶部入口时省略 `navigation`。
+
 每个贡献的 `id` 在同一插件内唯一。头部和输入框按钮用 `icon`、`title` 和 `targetId`，由工作台绘制。`targetId` 指向同一插件的 `conversation.view` 或 `tools.panel`。
 
 根清单的 `permissions.desktop` 声明显式的 `render` 和所需动作。会话视图、工具标签及 `followSession: true` 的浮窗在各自的 `capabilities` 中声明要用的动作。安装时用户逐项批准。页面用 `view.host.describe()` 返回的 `methods` 和 `capabilities` 决定哪些功能可用，并处理请求途中权限失效。`session.readSummary` 读取摘要，`session.readContent` 读取可见消息和工具记录，`navigation.revealMessage` 还需要读取内容权限。切换会话或收到需重载的会话更新时，重新读取并弃用原分页游标。
@@ -171,5 +189,14 @@ start().catch(error => { status.textContent = `浮窗初始化失败。${error.m
 主题可以用 `colors.light` 和 `colors.dark` 各自设置 `background`、`foreground`，也可以声明受支持的 `uiFont`、`codeFont`。品牌使用 `name` 或 `image`，作用于工作台界面。起始页造型用 `image` 或离线 `html`，可加静态 `cover` 用于预览。品牌图片和预览封面用单帧 PNG 或 WebP。
 
 隔离页面用 `view.context.subscribe(listener)` 获取主题和 `reducedMotion` 的初始值及后续变化。含动效的起始页 HTML 如果声明 `supportsReducedMotion: true`，就要按 `reducedMotion` 停止连续动效，保留可见静态画面。页面给输入和按钮设置清晰的标签，支持键盘操作和可见焦点。
+
+
+## 联网主页与提醒
+
+`main.page` 可声明 `network.allowedOrigins` 访问指定 HTTPS 地址，声明 `account.current` 获取 Nomi 当前账号。首次打开时宿主显示授权确认。页面用 `view.account.current()` 读取有效令牌，通过浏览器请求已批准的同一账号服务。
+
+如需在系统浏览器打开链接，在 `desktopActions` 声明 `links.openExternal`，并在 `network.allowedOrigins` 列出允许打开的 HTTPS 来源。用户在当前可见的插件页面操作时，调用 `view.links.openExternal({ url })`。宿主核对当前页面、用户操作和已批准来源，再用系统浏览器打开完整链接。
+
+页面自己判断什么时候提示，并调用 `view.notifications.show({ id, title, body, data })`。Nomi 收录到工作台铃铛，按设置显示系统提醒。用户从任一入口点击时，`view.notifications.onClick(callback)` 只收到一次 `{ id, data }`，插件在回调里处理页面导航。关闭页面或撤销授权时，Nomi 清除这批通知。
 
 配套宿主源码中的 `examples/plugins/workbench-slots/` 是纸鹤任务助手示例，可用 `--reduced` 生成减少申请权限的升级包。`plugins/session-trajectory/` 展示会话消息分页、工具记录和定位原消息。完整契约和 SDK 源码分别位于 `packages/plugin-contracts/src/manifest/desktop.ts` 与 `packages/plugin-view/`。
