@@ -3,11 +3,11 @@
 /// <reference lib="dom" />
 const protocol = "bobannomi.plugin-view";
 function connectPort() {
-    if (window === window.parent)
-        return Promise.reject(new Error("Desktop contribution requires a host frame"));
+    // A standalone page receives the port from its preload in the same window.
+    const host = window.parent;
     return new Promise((resolve, reject) => {
         const receive = (event) => {
-            if (event.source !== window.parent ||
+            if (event.source !== host ||
                 event.data?.type !== `${protocol}.connect` ||
                 event.data?.version !== 1 ||
                 event.ports.length !== 1)
@@ -18,11 +18,11 @@ function connectPort() {
         };
         const timer = setTimeout(() => {
             window.removeEventListener("message", receive);
-            window.parent.postMessage({ type: `${protocol}.error`, version: 1 }, "*");
+            host.postMessage({ type: `${protocol}.error`, version: 1 }, "*");
             reject(new Error("Desktop host did not connect"));
         }, 15000);
         window.addEventListener("message", receive);
-        window.parent.postMessage({ type: `${protocol}.ready`, version: 1 }, "*");
+        host.postMessage({ type: `${protocol}.ready`, version: 1 }, "*");
     });
 }
 /** Call once per document. A subscription delivers its initial value and later changes. */
@@ -35,15 +35,15 @@ export async function connectDesktopHost() {
         context: new Set(),
         surface: new Set(),
         session: new Set(),
+        notificationClick: new Set(),
     };
     function request(method, params = {}) {
         if (closed)
             return Promise.reject(new Error("Desktop host connection closed"));
         const id = String(++nextId);
         return new Promise((resolve, reject) => {
-            // A user may leave the draft confirmation open. Only an actual decision or
-            // the document closing ends that request.
-            const timer = method === "composer.insert"
+            // Native save and draft confirmation wait for a user decision or document closure.
+            const timer = method === "composer.insert" || method === "files.save"
                 ? undefined
                 : setTimeout(() => finish(null, "Desktop host request timed out"), 30000);
             const finish = (value, error) => {
@@ -64,7 +64,7 @@ export async function connectDesktopHost() {
         });
     }
     port.onmessage = ({ data }) => {
-        if (data?.version !== 1)
+        if (closed || data?.version !== 1)
             return;
         if (data.event === "disconnect")
             disconnect();
@@ -77,6 +77,10 @@ export async function connectDesktopHost() {
         else if (data.event === "session")
             for (const listener of listeners.session)
                 listener(data.value);
+        else if (data.event === "notification.click") {
+            for (const listener of listeners.notificationClick)
+                listener(data.value);
+        }
         else
             pending.get(data.id)?.finish(data.result, data.error);
     };
@@ -109,6 +113,7 @@ export async function connectDesktopHost() {
         listeners.context.clear();
         listeners.surface.clear();
         listeners.session.clear();
+        listeners.notificationClick.clear();
         for (const item of pending.values())
             item.finish(null, "Desktop host connection closed");
         window.removeEventListener("pagehide", disconnect);
@@ -118,6 +123,35 @@ export async function connectDesktopHost() {
     return {
         host: {
             describe: () => request("host.describe"),
+        },
+        account: {
+            current: () => request("account.current"),
+        },
+        notifications: {
+            show: ({ id, title, body, data }) => request("notifications.show", {
+                id,
+                title,
+                body,
+                ...(data === undefined ? {} : { data }),
+            }),
+            onClick: (listener) => {
+                if (!closed)
+                    listeners.notificationClick.add(listener);
+                return () => { listeners.notificationClick.delete(listener); };
+            },
+        },
+        clipboard: {
+            writeText: (text) => request("clipboard.writeText", { text }),
+        },
+        screen: {
+            capture: () => request("screen.capture"),
+        },
+        files: {
+            save: (options) => request("files.save", options),
+            reveal: (options) => request("files.reveal", options),
+        },
+        links: {
+            openExternal: (options) => request("links.openExternal", options),
         },
         context: topic("context", listeners.context),
         surface: topic("surface", listeners.surface),
