@@ -39,6 +39,29 @@
 
 这个例子只需要批准 `desktop:render`。发行自己的插件时，将 `license` 和根目录的 `LICENSE` 对齐。安装启用后，点击工作台左侧栏的「我的工作台」。
 
+## 远程页面与接口
+
+侧栏主页 `main.page`、会话页 `conversation.view`、工具面板 `tools.panel`、浮窗 `shell.floating`、设置页 `settings.extension` 和起始页造型 `start.visual` 使用相同的页面声明。桌面工作台统一用 WebView 加载。每个普通页面在 `html` 和 `url` 里选一个。按钮、主题、品牌、纯图片及 MCP Apps 不接受这些联网字段。
+
+```json
+{
+  "schemaVersion": 1,
+  "slots": {
+    "tools.panel": [{
+      "id": "board",
+      "title": "任务看板",
+      "url": "http://localhost:5173/board",
+      "network": { "allowedOrigins": ["https://api.example.com"] }
+    }]
+  }
+}
+```
+
+1. 沿用上面的插件根清单，保留 `desktop:render`。启动本机前端，填入桌面所在电脑可达的页面地址。HTTP 仅用于 localhost、127.0.0.1、[::1]，其他主机用 HTTPS。部署前确认正式地址，不能将开发者的 localhost 当成用户能访问的站点。
+2. 把 [Plugin View SDK](../assets/plugin-view/index.mjs) 加进前端工程，每个文档只调用一次 `connectDesktopHost()`。同源脚本、样式、图片、API 和同主机端口的 WebSocket 可用。使用 Vite 时保持热更新连接同源。整页刷新后重新连接。
+3. 两种入口需要额外接口时，在该条目声明 `network.allowedOrigins`，最多 16 个来源。每项只含协议、主机与可选端口。用 `fetch` 调用。远程页面保留跨域检查，请让 API 允许页面来源或使用同源代理。不要从 API 域加载脚本，不依赖跨站跳转或弹窗。
+4. 明确告知用户远程页面可独立更新，首次打开和来源变化需要确认。不要在 URL 中写令牌。读取会话内容和账号需要额外授权。远程页面只打包清单和其他本地资源，确认实际部署可访问。普通浏览器只支持离线页面。
+
 ## 获取 SDK 并构建离线页面
 
 把本 Skill 的 [`assets/plugin-view/index.mjs`](../assets/plugin-view/index.mjs) 复制到插件工程的 `vendor/plugin-view.mjs`。它由同一版本宿主的 `@bobannomi/plugin-view` 源码生成，可以在独立工程构建。若目标桌面版本需要不同的 SDK，从维护者获取匹配的 TGZ，或在该版本源码根目录运行 `pnpm -C packages/plugin-view pack`。构建前固定所用文件，安装包只交付构建后的 HTML 等声明资源。
@@ -88,7 +111,7 @@ await writeFile("ui/workbench.html", `<!doctype html>
 </html>`);
 ```
 
-运行 `node build-page.mjs` 后，按[验证与交付](verification.md#工作台槽位验收)检查清单、产物和安装。工作台用沙箱 iframe 加载这个离线 HTML。使用 React 时也把 React 和 React DOM 一起打进 HTML。将 CSS、依赖和页面图片内联。槽位中另行声明的预览图和品牌图按清单路径随包交付。
+运行 `node build-page.mjs` 后，按[验证与交付](verification.md#工作台槽位验收)检查清单、产物和安装。桌面工作台用隔离的 `<webview>` 加载离线 HTML，普通浏览器里的工作台使用沙箱 iframe。使用 React 时也把 React 和 React DOM 一起打进 HTML。将 CSS、依赖和页面图片内联。槽位中另行声明的预览图和品牌图按清单路径随包交付。
 
 ## 在系统浏览器打开链接
 
@@ -186,14 +209,14 @@ start().catch(error => { status.textContent = `浮窗初始化失败。${error.m
 
 ## 外观预设
 
-主题可以用 `colors.light` 和 `colors.dark` 各自设置 `background`、`foreground`，也可以声明受支持的 `uiFont`、`codeFont`。品牌使用 `name` 或 `image`，作用于工作台界面。起始页造型用 `image` 或离线 `html`，可加静态 `cover` 用于预览。品牌图片和预览封面用单帧 PNG 或 WebP。
+主题可以用 `colors.light` 和 `colors.dark` 各自设置 `background`、`foreground`，也可以声明受支持的 `uiFont`、`codeFont`。品牌使用 `name` 或 `image`，作用于工作台界面。起始页造型用 `image`、`html` 或 `url`，可加静态 `cover` 用于预览。品牌图片和预览封面用单帧 PNG 或 WebP。
 
 隔离页面用 `view.context.subscribe(listener)` 获取主题和 `reducedMotion` 的初始值及后续变化。含动效的起始页 HTML 如果声明 `supportsReducedMotion: true`，就要按 `reducedMotion` 停止连续动效，保留可见静态画面。页面给输入和按钮设置清晰的标签，支持键盘操作和可见焦点。
 
 
 ## 联网主页与提醒
 
-`main.page` 可声明 `network.allowedOrigins` 访问指定 HTTPS 地址，声明 `account.current` 获取 Nomi 当前账号。首次打开时宿主显示授权确认。页面用 `view.account.current()` 读取有效令牌，通过浏览器请求已批准的同一账号服务。
+仅侧栏主页 `main.page` 可以声明 `account.current` 和 `desktopActions`。包内 HTML 获准联网后，目标服务可以省略 CORS 响应头。远程页面的接口规则见[远程页面与接口](#远程页面与接口)。页面用 `view.account.current()` 读取有效令牌，发送到已核对的账号服务。
 
 如需在系统浏览器打开链接，在 `desktopActions` 声明 `links.openExternal`，并在 `network.allowedOrigins` 列出允许打开的 HTTPS 来源。用户在当前可见的插件页面操作时，调用 `view.links.openExternal({ url })`。宿主核对当前页面、用户操作和已批准来源，再用系统浏览器打开完整链接。
 
