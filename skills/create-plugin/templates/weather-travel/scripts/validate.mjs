@@ -2,6 +2,7 @@ import { readFile, lstat } from "node:fs/promises";
 import { resolve, dirname, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { warnLocalServices } from "./local-services.mjs";
 import { definitions } from "../src/tools.mjs";
 import { resourceUri } from "../src/identity.mjs";
 
@@ -27,6 +28,7 @@ export async function validate(root = resolve(dirname(fileURLToPath(import.meta.
     for (const entry of Array.isArray(component) ? component : [component]) await local(typeof entry === "string" ? entry : entry.entry);
   }
   const desktop = await read(manifest.components.desktop);
+  warnLocalServices(desktop, manifest.id);
   const pages = [...(desktop.slots["tools.panel"] ?? []), ...(desktop.slots["conversation.view"] ?? [])];
   const [page] = pages.filter(page => page.id === config.name);
   if (desktop.schemaVersion !== 1 || !page?.mcpApp || !manifest.permissions.desktop?.includes("render")) throw new Error("Missing weather page");
