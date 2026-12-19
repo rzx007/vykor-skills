@@ -62,6 +62,8 @@
 3. 两种入口需要额外接口时，在该条目声明 `network.allowedOrigins`，最多 16 个来源。每项只含协议、主机与可选端口。用 `fetch` 调用。远程页面保留跨域检查，请让 API 允许页面来源或使用同源代理。不要从 API 域加载脚本，不依赖跨站跳转或弹窗。
 4. 明确告知用户远程页面可独立更新，首次打开和来源变化需要确认。不要在 URL 中写令牌。读取会话内容和账号需要额外授权。远程页面只打包清单和其他本地资源，确认实际部署可访问。普通浏览器只支持离线页面。
 
+打包前按[本机地址检查](verification.md#本机地址检查)核对 `url` 和 `network.allowedOrigins`。例如页面已经换成线上 HTTPS 站点，但 API 仍指向 `http://127.0.0.1:3000`，安装者就需要在自己的电脑上启动 3000 端口的服务。
+
 ## 获取 SDK 并构建离线页面
 
 把本 Skill 的 [`assets/plugin-view/index.mjs`](../assets/plugin-view/index.mjs) 复制到插件工程的 `vendor/plugin-view.mjs`。它由同一版本宿主的 `@bobannomi/plugin-view` 源码生成，可以在独立工程构建。若目标桌面版本需要不同的 SDK，从维护者获取匹配的 TGZ，或在该版本源码根目录运行 `pnpm -C packages/plugin-view pack`。构建前固定所用文件，安装包只交付构建后的 HTML 等声明资源。

@@ -92,3 +92,24 @@ test("a separately installed Skill works beneath a parent named dist", async () 
   await access(join(root, 'src/service.mjs'));
   await access(join(root, 'package.json'));
 });
+
+test("generated projects warn about loopback pages and APIs without disclosing private URL data", async () => {
+  const dir = join(work, "local-services");
+  await createPlugin({ dir, id: "example.local-services", name: "local-services" });
+  const { localServiceOrigins, warnLocalServices } = await import(pathToFileURL(join(dir, "scripts/local-services.mjs")).href);
+  const desktop = { slots: {
+    "main.page": [{ url: "http://localhost:8083/work?token=hidden" }],
+    "tools.panel": [{ html: "./panel.html", network: { allowedOrigins: ["http://localhost:8083", "http://[::1]:3000", "https://api.test"] } }],
+  } };
+  assert.deepEqual(localServiceOrigins(desktop), ["http://[::1]:3000", "http://localhost:8083"]);
+  const warnings = [];
+  const warn = console.warn;
+  try {
+    console.warn = text => warnings.push(text);
+    warnLocalServices(desktop, "example.local-services");
+    warnLocalServices({ slots: { "main.page": [{ url: "https://localhost.example.com/" }] } }, "example.remote");
+  } finally { console.warn = warn; }
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /localhost:8083/);
+  assert.doesNotMatch(warnings[0], /token|hidden|api\.test/);
+});

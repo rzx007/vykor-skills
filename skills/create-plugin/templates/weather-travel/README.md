@@ -26,6 +26,7 @@ npm run pack
 - `npm run build`：将官方页面 SDK 和源码构建为 `dist/ui/panel.html`，并构建所选后台。Native 输出 `dist/native/network.mjs`、`data.mjs`、`export.mjs`；MCP 输出 `dist/server.mjs`。
 - `npm test`：检查业务与页面保存流程，天气请求使用固定响应，不代表真实联网或桌面验证。
 - `npm run validate`：独立检查工程文件、身份、清单和页面声明，不依赖本仓库或 `nomi`。真实宿主静态校验另用可用的 `nomi plugin validate <目录>`。
+- `npm run validate` 和 `npm run pack` 都会提醒页面及 API 依赖的本机服务。发布前将开发地址换成生产地址，或在说明里写清安装者需要启动的服务。
 - `npm run pack`：生成 `dist/<name>-<version>.zip` 及 `.sha256`。ZIP 内含实际清单、页面、后台和插件内 Skill，不包含 node_modules 或用户数据。
 
 作者依赖固定为官方 `@modelcontextprotocol/ext-apps` 1.1.2、esbuild 0.25.12、JSZip 3.10.1；MCP 后台另用官方 `@modelcontextprotocol/sdk` 1.29.0，jsdom 26.1.0 只用于测试。最终用户导入构建好的 ZIP，不运行 npm；天气查询仍需要联网和对应权限。Native 使用宿主内置的 Node，已验证当前 Desktop 的 Electron 39 / Node 22.22 能保存并读取回执；MCP stdio 使用 PATH 中的 Node.js 24。
