@@ -39,7 +39,7 @@ Native 根清单和 `desktop.json` 都使用 `schemaVersion: 1`。Native Tool �
 
 在根清单 `permissions.desktop` 声明必需的 `render` 和页面实际需要的动作。用户可分别批准 `session.readSummary`、`session.readContent`、`navigation.revealMessage` 和 `composer.insert`。定位消息还需要读取消息内容。逐项授权需要支持 `features.builtinWorkbench >= 15` 的后台，升级含可选权限的插件时重新确认本次授权。
 
-页面从 `@bobannomi/plugin-view` 导入 `connectDesktopHost()`。用 `const view = await connectDesktopHost()` 建立连接，再调用 `view.host.describe()` 查看当前页面获准的动作。包内页面把 SDK 和页面依赖打进一个离线 HTML。也可以用 `url` 指向本机开发服务或部署的 HTTPS 页面。两种入口都能按页声明 `network.allowedOrigins`，见[远程页面与接口](desktop-slots.md#远程页面与接口)。在实际工作台测试安装、撤权和切换会话。请求追加草稿时，工作台展示原文并请用户确认，确认后保留原草稿并追加文本。
+页面从 `@bobannomi/plugin-view` 导入 `connectDesktopHost()`。用 `const view = await connectDesktopHost()` 建立连接，再调用 `view.host.describe()` 查看当前页面获准的动作。包内页面把 SDK 和页面依赖打进一个离线 HTML。也可以用 `url` 指向本机开发服务或部署的 HTTPS 页面。两种入口都可按页声明[额外接口来源](desktop-slots.md#远程页面与接口) `network.allowedOrigins` 和[外链图片](desktop-slots.md#外链图片) `network.externalImages`。按需分别申请。在实际工作台测试安装、撤权和切换会话。请求追加草稿时，工作台展示原文并请用户确认，确认后保留原草稿并追加文本。
 
 用与目标桌面配套的 BobanNomi 源码。在仓库根安装依赖后运行 `pnpm -C packages/plugin-view pack`，再进入插件工程，用 `npm install --save-exact` 安装输出的 `.tgz` 文件。现有 SDK 发布命令覆盖 Client 和 AppHost。
 

@@ -14,6 +14,7 @@
   "version": "1.0.0",
   "license": "MIT",
   "description": "从工作台侧栏打开一个独立页面。",
+  "metadata": { "sidebarIcons": { "workbench": "M3 3H10V12H3Z M14 3H21V9H14Z M3 16H10V21H3Z M14 17L17 20L22 14" } },
   "components": { "desktop": "./ui/desktop.json" },
   "permissions": { "desktop": ["render"] }
 }
@@ -39,6 +40,14 @@
 
 这个例子只需要批准 `desktop:render`。发行自己的插件时，将 `license` 和根目录的 `LICENSE` 对齐。安装启用后，点击工作台左侧栏的「我的工作台」。
 
+### 侧栏单色图标
+
+在 `.bobannomi-plugin/plugin.json` 的 `metadata.sidebarIcons` 中用入口的 `id` 作键。示例中的 `workbench` 与 `desktop.json` 里的页面 ID 相同。每个侧栏入口可以有独立图标，适用于 `main.page` 和带侧栏导航的 `conversation.view` 会话应用。
+
+- 值为 24×24 画布上的 SVG 路径数据，最长 2048 个字符。从 `M` 开始，每段显式写出绝对指令 `M L H V Q C Z` 之一，坐标用 0 到 24 的十进制数，空格或逗号分隔。
+- 工作台统一绘制无填充、圆角的单色线条，颜色随主题和导航状态变化。不要传完整 SVG、文件路径或网络地址。
+- 保留 `desktop.json` 中的内置 `navigation.icon`。未配置、路径无效或客户端尚未支持时，入口仍使用内置图标。市场卡片的彩色 `icon` 独立设置。
+
 ## 远程页面与接口
 
 侧栏主页 `main.page`、会话页 `conversation.view`、工具面板 `tools.panel`、浮窗 `shell.floating`、设置页 `settings.extension` 和起始页造型 `start.visual` 使用相同的页面声明。桌面工作台统一用 WebView 加载。每个普通页面在 `html` 和 `url` 里选一个。按钮、主题、品牌、纯图片及 MCP Apps 不接受这些联网字段。
@@ -63,6 +72,20 @@
 4. 明确告知用户远程页面可独立更新，首次打开和来源变化需要确认。不要在 URL 中写令牌。读取会话内容和账号需要额外授权。远程页面只打包清单和其他本地资源，确认实际部署可访问。普通浏览器只支持离线页面。
 
 打包前按[本机地址检查](verification.md#本机地址检查)核对 `url` 和 `network.allowedOrigins`。例如页面已经换成线上 HTTPS 站点，但 API 仍指向 `http://127.0.0.1:3000`，安装者就需要在自己的电脑上启动 3000 端口的服务。
+
+### 外链图片
+
+需要显示来自不同站点的图片时，在对应的 `html` 或 `url` 页面条目中单独申请，保留其他页面的原权限。
+
+```json
+{
+  "network": { "externalImages": true }
+}
+```
+
+- 用户授权后用 `<img src="https://images.example.com/a.png" alt="示例">`。跨站 API 另在同一对象声明 `allowedOrigins`。不要为每个图片站点申请接口权限，也不要用 `fetch` 下载。此字段不用于 MCP Apps。
+- 仅支持公网 HTTPS 的 PNG、JPEG、GIF 和 WebP，每张最多 8 MiB，下载限时 15 秒，最多跳转 5 次。每次跳转都要满足公网 HTTPS 要求，图片内容类型需与文件头一致。页面或沙箱自行设置了内容安全策略时，`img-src` 需放行目标 HTTPS 图片来源及 `bobannomi-plugin-view:` 中转协议。保留原有脚本、接口限制和失败占位。
+- 宿主不转发 Cookie、Authorization 或 Referer。图片提供方仍能通过 IP 和唯一 URL 判断内容是否被打开。不要在地址中附加令牌、账号或正文。对邮件等第三方 HTML，先清理内容，用户选择「显示外部图片」后再设置外链 `src`、`srcset` 和背景图。页面授权不能代替单条内容的显示选择。
 
 ## 获取 SDK 并构建离线页面
 
