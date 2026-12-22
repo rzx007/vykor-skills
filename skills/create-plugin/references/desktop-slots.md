@@ -14,7 +14,6 @@
   "version": "1.0.0",
   "license": "MIT",
   "description": "从工作台侧栏打开一个独立页面。",
-  "metadata": { "sidebarIcons": { "workbench": "M3 3H10V12H3Z M14 3H21V9H14Z M3 16H10V21H3Z M14 17L17 20L22 14" } },
   "components": { "desktop": "./ui/desktop.json" },
   "permissions": { "desktop": ["render"] }
 }
@@ -31,7 +30,7 @@
         "id": "workbench",
         "title": "我的工作台",
         "html": "./ui/workbench.html",
-        "navigation": { "position": "sidebar", "icon": "layout-dashboard" }
+        "navigation": { "position": "sidebar", "icon": "M3 3H10V12H3Z M14 3H21V9H14Z M3 16H10V21H3Z M14 17L17 20L22 14" }
       }
     ]
   }
@@ -42,11 +41,13 @@
 
 ### 侧栏单色图标
 
-在 `.bobannomi-plugin/plugin.json` 的 `metadata.sidebarIcons` 中用入口的 `id` 作键。示例中的 `workbench` 与 `desktop.json` 里的页面 ID 相同。每个侧栏入口可以有独立图标，适用于 `main.page` 和带侧栏导航的 `conversation.view` 会话应用。
+在 `desktop.json` 的 `navigation.icon` 中填写内置名称（`layout-dashboard`、`panels-top-left`、`book-open`）或直接填 SVG 路径。独立页和带侧栏入口的会话应用用同一种写法。
 
 - 值为 24×24 画布上的 SVG 路径数据，最长 2048 个字符。从 `M` 开始，每段显式写出绝对指令 `M L H V Q C Z` 之一，坐标用 0 到 24 的十进制数，空格或逗号分隔。
 - 工作台统一绘制无填充、圆角的单色线条，颜色随主题和导航状态变化。不要传完整 SVG、文件路径或网络地址。
-- 保留 `desktop.json` 中的内置 `navigation.icon`。未配置、路径无效或客户端尚未支持时，入口仍使用内置图标。市场卡片的彩色 `icon` 独立设置。
+- 直接填写的路径优先于旧包的 `metadata.sidebarIcons`。以 `M` 开头的路径无效时显示 `layout-dashboard`。市场卡片的彩色 `icon` 独立设置。
+
+**兼容旧客户端**　旧版只接受内置名称，直接打包上面的路径会导致入口校验失败。若要共用一个 ZIP，在打包时将路径复制到包内 `.bobannomi-plugin/plugin.json` 的 `metadata.sidebarIcons.workbench`（键为入口 ID），再将包内 `navigation.icon` 写成 `layout-dashboard`。源码只维护原来的路径。旧客户端使用内置图标，支持单色图标的客户端读取路径。
 
 ## 远程页面与接口
 
@@ -212,7 +213,7 @@ start().catch(error => { status.textContent = `浮窗初始化失败。${error.m
 
 | 槽位 | 工作台入口或行为 |
 | --- | --- |
-| `main.page` | 侧栏独立页面。`navigation.position` 为 `sidebar`，图标可用 `layout-dashboard`、`panels-top-left`、`book-open`。 |
+| `main.page` | 侧栏独立页面。`navigation.position` 为 `sidebar`，`navigation.icon` 支持[内置名称与单色路径](#侧栏单色图标)。 |
 | `conversation.view` | 会话内标签页。 |
 | `tools.panel` | 右侧工具标签，可单独关闭。同会话内切换工具保留页面状态。 |
 | `conversation.header.actions` | 会话头部的入口按钮。 |
