@@ -15,7 +15,7 @@ description: 适用于为 BobanNomi 制作可安装插件，包括会话工具�
 - 只有可复用的提示词或操作说明：一个普通 Skill 就够了；用户明确要求插件包时，再加 Native manifest。
 - 需要让助手或页面调用后台能力：添加 Native Tool 或接入真实 MCP 服务。
 - 要添加工作台页面、按钮、浮窗或外观预设，按[工作台插件槽位](references/desktop-slots.md)声明 `components.desktop`。需要接收工具结果或调用工具时，在会话或右侧标签的页面条目内声明 `mcpApp`。 [接入 MCP Apps](references/plugin-apps.md)
-- 普通插件页面用 `html` 指定包内文件，或用 `url` 指定 HTTPS 站点或本机开发服务。两种入口都可按页声明 `network.allowedOrigins`。按[远程页面与接口](references/desktop-slots.md#远程页面与接口)核对来源和授权。每个页面启动时用本 Skill 随附的 Plugin View SDK 调用一次 `connectDesktopHost()`。需要存档时用 `view.state.read()` 和 `view.state.write()`。分别核对页面显示、握手和保存回执。
+- 普通插件页面用 `html` 指定包内文件，或用 `url` 指定 HTTPS 站点或本机开发服务。跨站接口按页声明 `network.allowedOrigins`，显示公网外链图片单独申请 [`network.externalImages`](references/desktop-slots.md#外链图片)。按[远程页面与接口](references/desktop-slots.md#远程页面与接口)核对来源和授权。每个页面启动时用本 Skill 随附的 Plugin View SDK 调用一次 `connectDesktopHost()`。需要存档时用 `view.state.read()` 和 `view.state.write()`。分别核对页面显示、握手和保存回执。
 - 需要自动监听事件：按用户要求添加 Hook，不把普通交互做成自动执行。
 
 用户没指定形态时，先说明推荐的入口和理由。可以用现有网页做业务界面，也可以用同一业务服务做会话工具。只声明用得上的组件。目的地已经明确时直接创建，否则在当前工作目录下选一个新目录。入口、ID、外部服务、数据写入或权限存在关键歧义时才询问。不要覆盖已有目录，也不要修改已经安装的快照。
